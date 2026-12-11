@@ -1,10 +1,11 @@
-import {inspect, inspectSingle, marketValue, sol, address, PROGRAMS} from "./core.mjs";
+import {inspect, inspectSingle, recheckBatch, marketValue, sol, address, PROGRAMS} from "./core.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 $("scan").hidden = !local; $("localguide").hidden = local;
 const thresholds = {vnd:20000,usd:1,eur:1};
 const names = {empty:"Empty accounts to review",occupied:"Accounts still holding tokens",wrapped:"Wrapped SOL accounts",review:"Accounts needing a closer look"};
 let data, result, currentMarket, version = 0;
+let verifiedTotal;
 let refreshed = new Map();
 let requestNumber = 0;
 const currency = () => $("currency").value;
@@ -15,6 +16,10 @@ function short(key) {return key.slice(0,6)+"…"+key.slice(-5);}
 function el(tag, text) {const node=document.createElement(tag);node.textContent=text;return node;}
 function activity(text) {$("notice").textContent=text;}
 function when(t){return new Date(t).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"})+" UTC";}
+function showVerifiedValue() {
+  const price=verifiedTotal==null ? null : marketValue(refreshed.get(currency())||data,currency(),verifiedTotal);
+  $("verifyValue").textContent=price ? money(price.value)+" at the CoinGecko price from "+when(price.stamp*1000)+"." : "";
+}
 function groups() {
   const host=$("groups");host.replaceChildren();
   for (const [kind,name] of Object.entries(names)) {
@@ -75,11 +80,17 @@ function render() {
   $("under").textContent=currentMarket ? sol(result.total)+" SOL · priced "+when(currentMarket.stamp*1000) : "Fiat price unavailable for this snapshot";
   $("count").textContent=result.empty.length+" of "+result.rows.length+" accounts";
   $("unit").textContent=currency().toUpperCase();$("threshold").value=thresholds[currency()];
-  compare();draw();
+  compare();draw();showVerifiedValue();
 }
 function show(snapshot,label,id) {
   if(id!==version)return;
   const checked=inspect(snapshot); data=snapshot;result=checked;
+  verifiedTotal=undefined;
+  $("verifyGroup").hidden=!result.empty.length;
+  $("verifyRecorded").disabled=false;
+  $("verifyStatus").textContent="";
+  $("verifyChanges").replaceChildren();
+  $("verifyChanges").hidden=true;
   $("report").hidden=false;$("source").textContent=label+" · "+short(data.owner);
   $("evidence").textContent="Captured "+when(data.capturedAt)+". Finalized slots "+data.groups.map(x=>x.slot).join(" / ")+".";
   refreshed=new Map(); requestNumber++; $("reprice").disabled=false;$("priceStatus").textContent="";
@@ -139,15 +150,6 @@ $("one").onsubmit=async e=>{
   const out=$("oneResult");
   if(!address(key)){out.textContent="Enter a valid token account address.";return;}
   out.textContent="Checking mainnet…";
-  async function rpc(method,params) {
-    const r=await fetch("https://solana-rpc.publicnode.com",{
-      method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",
-      signal:AbortSignal.timeout(12000),body:JSON.stringify({id:1,jsonrpc:"2.0",method,params})
-    });
-    if(!r.ok)throw Error("RPC unavailable");
-    const j=await r.json();if(j.error||j.result===undefined)throw Error("RPC unavailable");
-    return j.result;
-  }
   try {
     const options={commitment:"finalized",encoding:"jsonParsed"};
     const [network,token]=await Promise.all([rpc("getGenesisHash",[]),rpc("getAccountInfo",[key,options])]);
@@ -161,5 +163,59 @@ $("one").onsubmit=async e=>{
     const amount=Number.isSafeInteger(checked.lamports)?sol(checked.lamports)+" SOL held. ":"";
     out.textContent=checked.why+". "+amount+"Token owner: "+owner+". Finalized slot "+checked.slot+".";
   } catch{if(id===singleId)out.textContent="The public RPC could not complete this check. Try again later.";}
+};
+
+async function rpc(method,params) {
+    const r=await fetch("https://solana-rpc.publicnode.com",{
+      method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",
+      signal:AbortSignal.timeout(12000),body:JSON.stringify({id:1,jsonrpc:"2.0",method,params})
+    });
+    if(!r.ok)throw Error("RPC unavailable");
+    const j=await r.json();if(j.error||j.result===undefined)throw Error("RPC unavailable");
+    return j.result;
+}
+
+$("verifyRecorded").onclick=async()=>{
+  const snapshot=data, rows=result.empty, button=$("verifyRecorded"), status=$("verifyStatus");
+  const changes=$("verifyChanges");
+  verifiedTotal=undefined; showVerifiedValue();
+  changes.replaceChildren(); changes.hidden=true; button.disabled=true;
+  status.textContent="Checking the recorded addresses on mainnet…";
+  try {
+    const genesis=await rpc("getGenesisHash",[]);
+    if(genesis!==snapshot.genesis)throw Error("Wrong network");
+    let minimumSlot=Math.max(...snapshot.groups.map(group=>group.slot));
+    let firstSlot, lastSlot, total=0n, count=0;
+    const differences=[];
+    // Each response includes the wallet and up to 99 token accounts from the same bank.
+    for(let offset=0;offset<rows.length;offset+=99){
+      if(data!==snapshot)return;
+      const batch=rows.slice(offset,offset+99);
+      const keys=[snapshot.owner,...batch.map(row=>row.key)];
+      const read=await rpc("getMultipleAccounts",[keys,{encoding:"jsonParsed",commitment:"finalized",minContextSlot:minimumSlot}]);
+      const checked=recheckBatch(snapshot.owner,batch,read,minimumSlot);
+      firstSlot??=read.context.slot; lastSlot=minimumSlot=read.context.slot;
+      for(const [index,row] of checked.entries()){
+        const previous=batch[index];
+        if(row.eligible){
+          count++; total+=BigInt(row.lamports);
+          if(row.lamports===previous.lamports)continue;
+        }
+        differences.push(el("li",short(row.key)+" · "+(row.eligible
+          ? sol(previous.lamports)+" → "+sol(row.lamports)+" SOL"
+          : row.why)));
+      }
+    }
+    if(data!==snapshot)return;
+    const slots=firstSlot===lastSlot?"slot "+firstSlot:"slots "+firstSlot+"–"+lastSlot;
+    status.textContent=count+" of "+rows.length+" recorded accounts still qualify. "+
+      sol(total)+" SOL at finalized "+slots+".";
+    verifiedTotal=total; showVerifiedValue();
+    changes.replaceChildren(...differences); changes.hidden=!differences.length;
+  } catch {
+    if(data===snapshot)status.textContent="Could not verify the full set. Try again later. The report above shows the saved snapshot.";
+  } finally {
+    if(data===snapshot)button.disabled=false;
+  }
 };
 sample();

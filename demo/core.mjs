@@ -65,6 +65,26 @@ export function inspectSingle(key, token, ownerRead, ownerKey) {
   return {owner:ownerKey,kind,why,slot:token.context.slot,lamports:token.value.lamports};
 }
 
+// getMultipleAccounts returns the wallet first, followed by accounts in request order.
+export function recheckBatch(owner, recorded, read, minimumSlot) {
+  const slot = read?.context?.slot;
+  if (!Number.isSafeInteger(slot) || slot < minimumSlot ||
+      !Array.isArray(read.value) || read.value.length !== recorded.length + 1) {
+    throw Error("Incomplete finalized batch.");
+  }
+  const [wallet, ...accounts] = read.value;
+  const personal = ordinaryWallet(owner, wallet);
+  return recorded.map((row, index) => {
+    const account = accounts[index];
+    if (account === null) return {key:row.key, eligible:false, why:"Account no longer exists"};
+    if (account?.data?.parsed?.info?.mint !== row.mint || account?.owner !== row.program) {
+      return {key:row.key, eligible:false, why:"Recorded mint and token program could not be confirmed"};
+    }
+    const [kind, why] = classify({pubkey:row.key, account}, row.program, owner, personal);
+    return {key:row.key, eligible:kind === "empty", lamports:account.lamports, why};
+  });
+}
+
 export function inspect(s) {
   if (s?.version !== 1 || s.genesis !== GENESIS || !address(s.owner) ||
       !Number.isFinite(Date.parse(s.capturedAt)) || s.groups?.length !== 2 ||

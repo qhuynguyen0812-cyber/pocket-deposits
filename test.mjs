@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {inspect, inspectSingle, marketValue, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
+import {inspect, inspectSingle, recheckBatch, marketValue, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
 
 const example=JSON.parse(fs.readFileSync(new URL("./demo/sample.json",import.meta.url)));
 function fixture(change=()=>{}) {
@@ -81,4 +81,37 @@ test("missing data, out-of-date price and gaps are distinct",()=>{
   assert.deepEqual(marketValue(s,"usd",2n).points,[]);
   s.market.spot.last_updated_at-=86400;assert.equal(marketValue(s,"usd",2n),null);
   delete s.market;assert.equal(marketValue(s,"vnd",1n),null);
+});
+
+function recordedBatch() {
+  const s=structuredClone(example);
+  const rows=inspect(s).empty;
+  const byKey=new Map(s.groups.flatMap(g=>g.rows.map(r=>[r.pubkey,r.account])));
+  const minimumSlot=Math.max(...s.groups.map(g=>g.slot));
+  return {rows, owner:s.owner, minimumSlot,
+    read:{context:{slot:minimumSlot},value:[s.ownerRead.value,...rows.map(r=>byKey.get(r.key))]}};
+}
+
+test("live recheck sums current gross lamports only for the same eligible accounts",()=>{
+  const {rows,owner,minimumSlot,read}=recordedBatch();
+  read.value[1]=null;
+  read.value[2].data.parsed.info.closeAuthority=SYSTEM;
+  read.value[3].lamports+=123;
+  read.value[4].data.parsed.info.mint=SYSTEM;
+  read.value[5].data.parsed.info.tokenAmount.amount="1";
+  const checked=recheckBatch(owner,rows,read,minimumSlot);
+  assert.deepEqual(checked.filter(r=>r.eligible).map(r=>[r.key,r.lamports]),
+    [[rows[2].key,rows[2].lamports+123],[rows[5].key,rows[5].lamports]]);
+  assert.match(checked[0].why,/no longer exists/);
+  assert.match(checked[1].why,/authority/);
+  assert.match(checked[3].why,/mint/);
+  assert.match(checked[4].why,/holds tokens/);
+});
+
+test("a stale or partial live batch cannot produce a fresh total",()=>{
+  const {rows,owner,minimumSlot,read}=recordedBatch();
+  assert.throws(()=>recheckBatch(owner,rows,read,minimumSlot+1));
+  assert.throws(()=>recheckBatch(owner,rows,{...read,value:read.value.slice(1)},minimumSlot));
+  read.value[0]=null;
+  assert.ok(recheckBatch(owner,rows,read,minimumSlot).every(r=>!r.eligible));
 });
