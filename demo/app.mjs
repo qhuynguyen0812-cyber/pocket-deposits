@@ -6,6 +6,7 @@ const thresholds = {vnd:20000,usd:1,eur:1};
 const names = {empty:"Empty accounts to review",occupied:"Accounts still holding tokens",wrapped:"Wrapped SOL accounts",review:"Accounts needing a closer look"};
 let data, result, currentMarket, version = 0;
 let verifiedTotal;
+let verifiedStatus = "";
 let refreshed = new Map();
 let requestNumber = 0;
 const currency = () => $("currency").value;
@@ -86,7 +87,8 @@ function show(snapshot,label,id) {
   if(id!==version)return;
   const checked=inspect(snapshot); data=snapshot;result=checked;
   verifiedTotal=undefined;
-  $("verifyGroup").hidden=!result.empty.length;
+  verifiedStatus="";
+  $("verifyGroup").hidden=!result.rows.length;
   $("verifyRecorded").disabled=false;
   $("verifyStatus").textContent="";
   $("verifyChanges").replaceChildren();
@@ -176,10 +178,9 @@ async function rpc(method,params) {
 }
 
 $("verifyRecorded").onclick=async()=>{
-  const snapshot=data, rows=result.empty, button=$("verifyRecorded"), status=$("verifyStatus");
+  const snapshot=data, rows=result.rows, button=$("verifyRecorded"), status=$("verifyStatus");
   const changes=$("verifyChanges");
-  verifiedTotal=undefined; showVerifiedValue();
-  changes.replaceChildren(); changes.hidden=true; button.disabled=true;
+  button.disabled=true;
   status.textContent="Checking the recorded addresses on mainnet…";
   try {
     const genesis=await rpc("getGenesisHash",[]);
@@ -187,10 +188,11 @@ $("verifyRecorded").onclick=async()=>{
     let minimumSlot=Math.max(...snapshot.groups.map(group=>group.slot));
     let firstSlot, lastSlot, total=0n, count=0;
     const differences=[];
-    // Each response includes the wallet and up to 99 token accounts from the same bank.
-    for(let offset=0;offset<rows.length;offset+=99){
+    // PublicNode accepts ten addresses per call, including the wallet.
+    const tokensPerBatch=9;
+    for(let offset=0;offset<rows.length;offset+=tokensPerBatch){
       if(data!==snapshot)return;
-      const batch=rows.slice(offset,offset+99);
+      const batch=rows.slice(offset,offset+tokensPerBatch);
       const keys=[snapshot.owner,...batch.map(row=>row.key)];
       const read=await rpc("getMultipleAccounts",[keys,{encoding:"jsonParsed",commitment:"finalized",minContextSlot:minimumSlot}]);
       const checked=recheckBatch(snapshot.owner,batch,read,minimumSlot);
@@ -199,21 +201,26 @@ $("verifyRecorded").onclick=async()=>{
         const previous=batch[index];
         if(row.eligible){
           count++; total+=BigInt(row.lamports);
-          if(row.lamports===previous.lamports)continue;
+          if(previous.kind!=="empty"){
+            differences.push(el("li",short(row.key)+" · Newly eligible: "+sol(row.lamports)+" SOL"));
+          } else if(row.lamports!==previous.lamports){
+            differences.push(el("li",short(row.key)+" · "+sol(previous.lamports)+" → "+sol(row.lamports)+" SOL"));
+          }
+        } else if(previous.kind==="empty"){
+          differences.push(el("li",short(row.key)+" · No longer eligible: "+row.why));
         }
-        differences.push(el("li",short(row.key)+" · "+(row.eligible
-          ? sol(previous.lamports)+" → "+sol(row.lamports)+" SOL"
-          : row.why)));
       }
     }
     if(data!==snapshot)return;
     const slots=firstSlot===lastSlot?"slot "+firstSlot:"slots "+firstSlot+"–"+lastSlot;
-    status.textContent=count+" of "+rows.length+" recorded accounts still qualify. "+
+    verifiedStatus=count+" of "+rows.length+" recorded accounts qualify. "+
       sol(total)+" SOL at finalized "+slots+".";
+    status.textContent=verifiedStatus;
     verifiedTotal=total; showVerifiedValue();
     changes.replaceChildren(...differences); changes.hidden=!differences.length;
   } catch {
-    if(data===snapshot)status.textContent="Could not verify the full set. Try again later. The report above shows the saved snapshot.";
+    if(data===snapshot)status.textContent="Could not verify the full set. "+
+      (verifiedStatus ? "Last successful check: "+verifiedStatus : "The report above shows the saved snapshot.");
   } finally {
     if(data===snapshot)button.disabled=false;
   }
