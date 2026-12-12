@@ -7,11 +7,11 @@
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
 <div class="tryRow">
 <button id="tryJito" type="button" aria-controls="pair">Try a live example</button>
-<small>Checks a public JitoSOL account via PublicNode and requests the SOL price from CoinGecko. You don’t need an address.</small>
+<small>Checks a public JitoSOL account via PublicNode and requests the SOL price from CoinGecko. <a id="exampleJump" href="#why-zero" hidden>See why a tiny balance matters</a></small>
 </div>
 <details id="pair">
 <summary>Check a wallet for one token</summary>
-<p>Enter a public wallet address to check the standard account for one token. The saved report below stays separate.</p>
+<p>Enter a public wallet address to check the standard account for one token. The report below keeps its own wallet and date.</p>
 <form id="pairForm">
 <label>Public wallet address<input id="pairWallet" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste a Solana address" required></label>
 <label>Token<select id="assetChoice"><option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</option><option value="J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn">JitoSOL</option><option value="other">Another token…</option></select></label>
@@ -30,6 +30,12 @@
 <div id="report" hidden>
 <div class="cards"><section class="balance"><h2>SOL in empty accounts</h2><div class="amount" id="amount"></div><div id="under"></div><div class="balancefoot"><span id="count"></span><a href="#accounts">See accounts</a></div></section>
 <section class="decision"><h2>Is it worth reviewing?</h2><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
+<section id="why-zero" aria-labelledby="whyTitle" hidden>
+  <div class="lessonHead"><h2 id="whyTitle">When 0.00 hides a balance</h2><small id="lessonSource"></small></div>
+  <p>At two decimal places, both token balances look empty. Only one is.</p>
+  <div id="contrast"></div>
+  <p id="difference"></p>
+</section>
 <section class="trend"><div class="trendhead"><div><h2>Seven days of prices</h2><p>The balance stays fixed. Only the SOL price changes.</p></div><b id="range"></b></div><div id="minimumKey" hidden><span id="minimumText"></span><span id="lastHit"></span></div><canvas id="chart" aria-describedby="chartdates minimumKey frequency" aria-label="Seven-day price history of SOL held in the selected empty accounts" role="img"></canvas><div class="chartfoot"><span id="chartdates"></span><a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">Data provided by CoinGecko</a></div></section>
 <div class="refreshbar"><button type="button" id="reprice">Refresh CoinGecko prices</button><span id="priceStatus" role="status"></span></div>
 <section id="accounts"><h2>Which accounts are included?</h2><p>Each token account has a separate address. Open a row to check its mint and the reason it appears here.</p>

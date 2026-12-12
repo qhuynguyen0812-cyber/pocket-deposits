@@ -312,3 +312,40 @@ test("a Token-2022 mint selects its own address even if a legacy row is present"
   const result=await f.run();
   assert.equal(result.kind,"occupied");assert.equal(result.key,await associatedKey(f.owner,f.mint,PROGRAMS[1]));
 });
+
+import {tokenQuantity,depositExample} from "./demo/core.mjs";
+test("same saved deposit, different eligibility at a single base unit",()=>{
+  const result=inspect(example);
+  const [a,b]=depositExample(result.rows);
+  assert.equal(a.lamports,2039280);assert.equal(a.lamports,b.lamports);
+  assert.equal(tokenQuantity(a.mint,a.units),"0 JitoSOL");
+  assert.equal(tokenQuantity(b.mint,b.units),"0.000001 USDC");
+  assert.equal(result.empty.includes(a),true);assert.equal(result.empty.includes(b),false);
+  assert.equal(result.total,12235680n);
+});
+test("the example disappears if the source no longer supports the comparison",()=>{
+  const pair=depositExample(inspect(example).rows);
+  for(const edit of [r=>r.pop(),r=>r[1].units="2",r=>r[1].lamports++,
+     r=>r[0].kind="review",r=>r[1].program=PROGRAMS[1]]) {
+    const r=structuredClone(pair);edit(r);assert.equal(depositExample(r),null);
+  }
+});
+test("small quantities and large u64 values never round through a float",()=>{
+  const [a,b]=depositExample(inspect(example).rows);
+  assert.equal(tokenQuantity(a.mint,"1"),"0.000000001 JitoSOL");
+  assert.equal(tokenQuantity(b.mint,"1000000"),"1 USDC");
+  assert.equal(tokenQuantity(b.mint,"18446744073709551615"),"18446744073709.551615 USDC");
+  assert.equal(tokenQuantity(SYSTEM,"1"),"1 base unit");
+  assert.equal(tokenQuantity(SYSTEM,"204"),"204 base units");
+});
+test("malformed and overflowing token amounts are never shown or counted",()=>{
+  for(const amount of [0,null,undefined,"","-1","1e3","00","18446744073709551616","0".repeat(800)]){
+    assert.equal(tokenQuantity(SYSTEM,amount),null);
+    assert.equal(kind(fixture(info=>info.tokenAmount.amount=amount)),"review");
+  }
+});
+test("live results expose raw units even if UI amount rounds to zero",async()=>{
+  const f=pairFixture();
+  Object.assign(f.values[2].data.parsed.info.tokenAmount,{amount:"1",uiAmount:0,uiAmountString:"0.00"});
+  const r=await f.run();assert.equal(r.kind,"occupied");assert.equal(r.units,"1");assert.equal(r.lamports,null);
+});

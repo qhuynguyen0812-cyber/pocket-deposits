@@ -22,7 +22,7 @@ function classify(row, program, owner, personal) {
   const amount = info?.tokenAmount?.amount;
   if (!address(row.pubkey) || account?.owner !== program || account.executable !== false ||
       parsed?.type !== "account" || info?.owner !== owner || !address(info.mint) ||
-      !/^\d+$/.test(typeof amount === "string" ? amount : "") ||
+      !validUnits(amount) ||
       !Number.isSafeInteger(account.lamports) || account.lamports < 0 ||
       !["initialized","frozen"].includes(info.state)) {
     return ["review","Incomplete account evidence"];
@@ -102,7 +102,7 @@ export function inspect(s) {
       if (!raw || !address(raw.pubkey) || seen.has(raw.pubkey)) throw Error("Invalid or duplicate token account.");
       seen.add(raw.pubkey);
       const [kind,why] = classify(raw, program, s.owner, personal);
-      rows.push({key:raw.pubkey, mint:raw.account?.data?.parsed?.info?.mint, kind, why,
+      rows.push({key:raw.pubkey, units:raw.account?.data?.parsed?.info?.tokenAmount?.amount, mint:raw.account?.data?.parsed?.info?.mint, kind, why,
                  lamports:raw.account?.lamports, program});
     }
   }
@@ -216,5 +216,33 @@ export async function checkDeposit(owner,mint,read) {
   if (account?.owner!==PROGRAMS[i]||account?.data?.parsed?.info?.mint!==mint||
       account.data.parsed.info.owner!==owner) throw Error("mismatch");
   const [kind,why]=classify({pubkey:key,account},PROGRAMS[i],owner,true);
-  return {kind,why,key,slot,lamports:kind==="empty"?account.lamports:null};
+  return {kind,why,key,slot,units:account.data.parsed.info.tokenAmount?.amount,lamports:kind==="empty"?account.lamports:null};
+}
+
+// Use the raw SPL u64. Rounded UI amounts can hide a single base unit.
+function validUnits(amount) {
+  return typeof amount==="string" && /^(0|[1-9][0-9]{0,19})$/.test(amount) &&
+    BigInt(amount)<=18446744073709551615n;
+}
+const knownMints=new Map([
+  ["J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn",["JitoSOL",9]],
+  ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",["USDC",6]]
+]);
+export function tokenQuantity(mint,units) {
+  if(!validUnits(units))return null;
+  const token=knownMints.get(mint);
+  if(!token)return units+(units==="1"?" base unit":" base units");
+  const [name,decimals]=token;
+  const digits=units.padStart(decimals+1,"0");
+  const fraction=digits.slice(-decimals).replace(/0+$/,"");
+  return digits.slice(0,-decimals)+(fraction?"."+fraction:"")+" "+name;
+}
+
+// Show this lesson only if the two rows really support the comparison.
+export function depositExample(rows) {
+  const [jito,usdc]=[...knownMints.keys()].map(mint=>rows.find(row=>row.mint===mint));
+  if(jito?.kind!=="empty" || jito.units!=="0" || usdc?.kind!=="occupied" ||
+     usdc.units!=="1" || jito.program!==PROGRAMS[0] || usdc.program!==PROGRAMS[0] ||
+     !jito.lamports || jito.lamports!==usdc.lamports)return null;
+  return [jito,usdc];
 }

@@ -2,6 +2,10 @@
 
 See how much SOL sits in empty token accounts, in the currency you use. Choose a minimum amount worth your attention and see how often the recorded SOL would have cleared it during the week shown on the chart. A newcomer can try the documented public example without connecting a wallet.
 
+**[Can 0.00 still mean tokens?](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero)** At finalized slot 480069613 two accounts each held 0.00203928 SOL. The JitoSOL balance was zero. The USDC balance was one base unit (0.000001 USDC). At two decimal places they look identical. Counting both would overstate the six deposits in this example by one sixth. The comparison comes from the [saved data](demo/sample.json) and works even if the live price service is unavailable.
+
+![At the same Solana slot only the empty JitoSOL account qualifies. A single base unit remains in the USDC account.](output/playwright/one-unit.png)
+
 **Try a live check in the browser.** [Open Pocket Deposits](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/), then select **Try a live example**. It checks a public account without asking for your own address. On 12 December UTC, the example wallet's standard JitoSOL account was empty with 0.00203928 SOL at slot 480704632. Switch to USDC and press **Check deposit**. That account still held tokens at slot 480704639. Results may change. The SOL amount is gross, before fees. This tool cannot sign, close an account or transfer funds.
 
 ## Try it
@@ -59,5 +63,3 @@ Built during the December 2026 Long Tail hackathon. AI assistance was used for r
 ![Wallet overview showing six empty accounts priced in Vietnamese dong](output/playwright/wallet-overview.png)
 
 ![Inspecting the Solana address and mint behind a recorded balance](output/playwright/account-evidence.png)
-
-![Single account read directly from Solana mainnet](output/playwright/live-account.png)

@@ -1,4 +1,4 @@
-import {checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs";
+import {tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -9,7 +9,7 @@ $("liveExample").hidden = !(hosted || local);
 if(local) $("privacy").textContent="Your local server sends the public address to Solana. CoinGecko receives only a request for prices.";
 const thresholds = {vnd:20000,usd:1,eur:1};
 const names = {empty:"Empty accounts to review",occupied:"Accounts still holding tokens",wrapped:"Wrapped SOL accounts",review:"Accounts needing a closer look"};
-let data, result, currentMarket, version = 0;
+let data, result, currentMarket, version = 0, showingExample = false;
 let verifiedTotal;
 let verifiedStatus = "";
 let refreshed = new Map();
@@ -108,6 +108,28 @@ function draw() {
     ctx.restore();
   }
 }
+function showContrast(isExample) {
+  const rows=isExample && depositExample(result.rows);
+  $("why-zero").hidden=$("exampleJump").hidden=!rows;
+  $("contrast").replaceChildren();
+  if(!rows)return;
+  const slot=data.groups.find(g=>g.program===rows[0].program).slot;
+  $("lessonSource").textContent="Saved example · Slot "+slot;
+  for(const row of rows) {
+    const card=el("div","");
+    const included=row.kind==="empty";
+    const link=el("a",short(row.key)+" ↗");
+    link.href="https://explorer.solana.com/address/"+row.key;
+    link.target="_blank";link.rel="noreferrer";
+    link.setAttribute("aria-label","View "+row.key+" on Solana Explorer");
+    card.append(el("strong",tokenQuantity(row.mint,row.units)),
+      el("span",included?"Included · No tokens left":"Excluded · One base unit left"),link);
+    $("contrast").append(card);
+  }
+  const price=marketValue(data,currency(),BigInt(rows[0].lamports));
+  const equivalent=price ? "about "+money(price.value)+" at the saved CoinGecko price" : "one extra deposit";
+  $("difference").textContent="Each account holds "+sol(rows[0].lamports)+" SOL. Counting both would overstate the total by "+equivalent+".";
+}
 function render() {
   if(!data)return;
   currentMarket=marketValue(refreshed.get(currency())||data,currency(),result.total);
@@ -116,6 +138,7 @@ function render() {
   $("count").textContent=result.empty.length+" of "+result.rows.length+(result.rows.length===1?" account":" accounts");
   $("unit").textContent=currency().toUpperCase();$("threshold").value=thresholds[currency()];
   compare();draw();showVerifiedValue();
+  showContrast(showingExample);
 }
 function show(snapshot,label,id) {
   if(id!==version)return;
@@ -136,7 +159,9 @@ function show(snapshot,label,id) {
     data.groups.map(g=>(g.program===PROGRAMS[0]?"SPL Token":"Token-2022")+" · "+g.rows.length+" at slot "+g.slot).join(". ")+".";
   $("recorded").textContent=when(data.capturedAt)+" · "+(label==="Live wallet"?"Finalized mainnet read":"Saved snapshot");
   refreshed=new Map(); requestNumber++; $("reprice").disabled=false;$("priceStatus").textContent="";
-  $("choose").open=false;activity("");groups();render();
+  $("choose").open=false;activity("");groups();
+  showingExample=label==="Public example";render();
+  if(location.hash==="#why-zero" && !$("why-zero").hidden)$("why-zero").scrollIntoView();
 }
 function error(id,msg){if(id===version)activity(msg+(data?" The previous report is still displayed.":""));}
 async function sample(){
@@ -335,6 +360,11 @@ function displayPair(){
     kind==="occupied" ? "It does not qualify as an empty account." : why+".";
   const title=el("strong",lead);
   pairOut.replaceChildren(title);
+  if(kind==="occupied" || isEmpty){
+    const mint=$("assetChoice").value==="other"?$("pairMint").value.trim():$("assetChoice").value;
+    const quantity=tokenQuantity(mint,pairRead.units);
+    if(quantity)pairOut.append(el("div","Token balance · "+quantity));
+  }
   if(isEmpty && pairPrice){
     const value=marketValue(pairPrice,currency(),BigInt(lamports));
     if(value)pairOut.append(el("span",money(value.value)+" at the CoinGecko price from "+when(value.stamp*1000)+"."));
@@ -396,6 +426,10 @@ $("pairForm").onsubmit=async e=>{
     pairOut.textContent=err.message==="wallet"?"Enter a personal wallet address active on mainnet.":
       err.message==="mint"?"The token mint could not be confirmed. Check its address.":
       "Could not verify this deposit. Try again later.";
+    if(!err.message?.match(/^(mint|wallet)$/) && !$("why-zero").hidden){
+      const link=el("a","See the saved example instead");link.href="#why-zero";
+      pairOut.append(el("br",""),link);
+    }
   }finally{
     if(id===pairVersion){
       $("tryJito").disabled=false;
