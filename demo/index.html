@@ -3,12 +3,12 @@
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
 <title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how">How it works</a></header>
-<main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Token accounts hold a small deposit in SOL. Find out how much is still there after the tokens are gone.</p></div>
+<main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Token accounts hold a small deposit in SOL. Review what remains after the tokens are gone. This tool only reads balances and never moves SOL.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
-<section class="inputbox"><div class="sourcebar"><div><strong id="source">Loading public example…</strong><small id="recorded" aria-live="polite"></small></div><details id="choose"><summary>Change wallet</summary><div class="menu">
+<section class="inputbox"><div class="sourcebar"><div><strong id="source">Loading public example…</strong><small id="recorded" aria-live="polite"></small></div><details id="choose"><summary>Open snapshot</summary><div class="menu">
 <form id="scan" hidden><label for="address">Solana public address</label><div class="fieldrow"><input id="address" type="text" autocorrect="off" autocapitalize="none" aria-describedby="privacy scanStatus" autocomplete="off" spellcheck="false" required><button>Check</button></div>
 <small id="privacy">Use a public address only. Never enter a private key or recovery phrase. This service sends it to Solana mainnet. CoinGecko receives only a price request. No wallet connection or signature is needed.</small><p id="scanStatus" role="status"></p></form>
-<div id="localguide" hidden>This static page can recheck the accounts in a snapshot. To discover all accounts for another address, <a href="https://github.com/qhuynguyen0812-cyber/pocket-deposits#try-it" target="_blank" rel="noreferrer">run a wallet check locally</a>. Or open a snapshot below.</div>
+<div id="localguide" hidden>Use a saved JSON file here or recheck the example accounts below. To discover all accounts for another address, <a href="https://github.com/qhuynguyen0812-cyber/pocket-deposits#try-it" target="_blank" rel="noreferrer">run a wallet check locally</a>. Or open a snapshot below.</div>
 <label class="file">Open a saved snapshot<input type="file" accept=".json,application/json" id="file"></label><button type="button" id="sample">Open saved example</button>
 </div></details></div><button id="liveExample" type="button" hidden>Check the example wallet live</button><div id="notice" role="status"></div></section>
 <div id="report" hidden>

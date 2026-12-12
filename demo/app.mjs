@@ -2,6 +2,7 @@ import {inspect, inspectSingle, recheckBatch, marketValue, sol, address, PROGRAM
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
+if (hosted || local) $("choose").querySelector("summary").textContent = "Change wallet";
 $("scan").hidden = !(hosted || local);
 $("localguide").hidden = hosted || local;
 $("liveExample").hidden = !(hosted || local);
