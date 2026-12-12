@@ -115,3 +115,111 @@ test("a stale or partial live batch cannot produce a fresh total",()=>{
   read.value[0]=null;
   assert.ok(recheckBatch(owner,rows,read,minimumSlot).every(r=>!r.eligible));
 });
+
+import {scanWallet,walletResponse} from "./wallet-read.mjs";
+
+function reader(s, calls=[]) {
+  return async (method, params)=>{
+    calls.push([method,params]);
+    if(method==="getGenesisHash")return s.genesis;
+    assert.equal(params[0], s.owner);
+    assert.equal(params.at(-1).commitment, "finalized");
+    if(method==="getAccountInfo"){
+      assert.equal(params[1].encoding,"base64");
+      assert.deepEqual(params[1].dataSlice,{offset:0,length:0});
+      return s.ownerRead;
+    }
+    assert.equal(params.at(-1).encoding, "jsonParsed");
+    assert.equal(method, "getTokenAccountsByOwner");
+    assert.equal(params[2].minContextSlot,s.ownerRead.context.slot);
+    const g=s.groups.find(x=>x.program===params[1].programId);
+    return {context:{slot:g.slot},value:g.rows};
+  };
+}
+test("a live scan discovers both programs at or after the wallet read",async()=>{
+  const calls=[];
+  const current=await scanWallet(example.owner,reader(example,calls));
+  assert.equal(calls.length,4);
+  assert.deepEqual(current.groups,example.groups);
+  assert.equal(current.market,null);
+  assert.equal(inspect(current).total,12235680n);
+});
+test("new addresses can change a fresh scan while recorded addresses still qualify",async()=>{
+  const partial=fixture();
+  const before=await scanWallet(partial.owner,reader(partial));
+  const after=await scanWallet(partial.owner,reader(example));
+  assert.equal(inspect(before).empty.length,1);
+  assert.equal(inspect(after).empty.length,6);
+  assert(inspect(after).total>inspect(before).total);
+});
+test("a real empty result requires both successful account reads",async()=>{
+  const s=fixture();
+  s.groups[0].rows=[];
+  const result=await scanWallet(s.owner,reader(s));
+  assert.equal(inspect(result).total,0n);
+  delete s.groups[1].rows;
+  await assert.rejects(scanWallet(s.owner,reader(s)));
+});
+test("invalid wallet, unrelated accounts, duplicate addresses and old slots fail the whole read",async()=>{
+  for(const change of [
+    (i,r,s)=>s.ownerRead.value=null,(i,r,s)=>s.ownerRead.value.owner=PROGRAMS[0],
+    (i,r,s)=>s.groups[1].slot=s.ownerRead.context.slot-1,(i,r,s)=>s.groups[0].rows.push(r),
+    i=>i.owner=SYSTEM,(i,r)=>r.account.owner=PROGRAMS[1],
+    (i,r,s)=>s.groups[0].rows=Array(1001).fill(r)
+  ]){
+    const s=fixture(change);
+    await assert.rejects(scanWallet(s.owner,reader(s)));
+  }
+});
+test("wrong network stops before the address leaves the service",async()=>{
+  const calls=[];
+  await assert.rejects(scanWallet(example.owner,reader({...example,genesis:"other"},calls)));
+  assert.deepEqual(calls,[["getGenesisHash",[]]]);
+});
+function send(payload,read,opts={}){
+  const origin="https://demo.test";
+  const req=new Request(origin+"/scan"+(opts.search||""),{
+    method:"POST",headers:{"content-type":opts.type||"application/json",origin:opts.origin||origin},
+    body:JSON.stringify(payload)
+  });
+  return walletResponse(req,read);
+}
+test("only a single valid public address can trigger an upstream call",async()=>{
+  const calls=[],read=reader(example,calls),ok={address:example.owner};
+  for(const [body,opts,status] of [
+    [ok,{origin:"https://wrong.test"},403],[ok,{type:"text/plain"},415],
+    [ok,{search:"?address=a"},404],[{...ok,method:"other"}, {},400],
+    [{address:"x".repeat(200)},{},400],[{address:"123"},{},400],[{}, {},400]
+  ]){
+    const r=await send(body,read,opts);
+    assert.equal(r.status,status);assert.equal(r.headers.get("Cache-Control"),"no-store");
+  }
+  assert.equal(calls.length,0);
+  const r=await send(ok,read);
+  assert.equal(r.status,200);assert.equal(inspect(await r.json()).total,12235680n);
+});
+test("a failed Token-2022 read returns no total, address or provider details",async()=>{
+  const fallback=reader(example);
+  const r=await send({address:example.owner},async(method,params)=>{
+    if(params[1]?.programId===PROGRAMS[1])throw Error("Private provider details");
+    return fallback(method,params);
+  });
+  assert.equal(r.status,503);
+  assert.deepEqual(await r.json(),{error:"rpc_incomplete"});
+});
+
+import {source} from "./bundle-worker.mjs";
+test("packaged app serves the wallet form and exposes only the demo assets",async()=>{
+  const {default:app}=await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
+  const get=path=>app.fetch(new Request("https://demo.test"+path));
+  const html=await (await get("/")).text();
+  assert.match(html,/name="wallet-service" content="hosted"/);
+  assert.match(html,/Check the example wallet live/);
+  const sample=await (await get("/sample.json")).json();
+  assert.equal(inspect(sample).total,12235680n);
+  for(const path of ["/.env","/wallet-read.mjs","/test.mjs","/README.md"]){
+    assert.equal((await get(path)).status,404);
+  }
+  assert.equal((await get("/scan")).status,405);
+  assert.equal((await get("/scan?owner=123")).status,404);
+});

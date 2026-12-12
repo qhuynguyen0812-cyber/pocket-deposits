@@ -1,7 +1,11 @@
 import {inspect, inspectSingle, recheckBatch, marketValue, sol, address, PROGRAMS} from "./core.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
-$("scan").hidden = !local; $("localguide").hidden = local;
+const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
+$("scan").hidden = !(hosted || local);
+$("localguide").hidden = hosted || local;
+$("liveExample").hidden = !(hosted || local);
+if(local) $("privacy").textContent="Your local server sends the public address to Solana. CoinGecko receives only a request for prices.";
 const thresholds = {vnd:20000,usd:1,eur:1};
 const names = {empty:"Empty accounts to review",occupied:"Accounts still holding tokens",wrapped:"Wrapped SOL accounts",review:"Accounts needing a closer look"};
 let data, result, currentMarket, version = 0;
@@ -15,7 +19,16 @@ function money(value) {
 }
 function short(key) {return key.slice(0,6)+"…"+key.slice(-5);}
 function el(tag, text) {const node=document.createElement(tag);node.textContent=text;return node;}
-function activity(text) {$("notice").textContent=text;}
+function activity(text,busy=false) {
+  $("notice").textContent=text;
+  $("scanStatus").textContent=$("choose").open ? text : "";
+  lockScan(busy);
+}
+function lockScan(busy) {
+  $("scan").querySelector("button").disabled=busy;
+  $("liveExample").disabled=busy;
+  $("scan").setAttribute("aria-busy",String(busy));
+}
 function when(t){return new Date(t).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"})+" UTC";}
 function showVerifiedValue() {
   const price=verifiedTotal==null ? null : marketValue(refreshed.get(currency())||data,currency(),verifiedTotal);
@@ -31,7 +44,7 @@ function groups() {
       const detail=el("details","");detail.className="account";
       const raw=Number.isSafeInteger(row.lamports)&&row.lamports>=0 ? sol(row.lamports)+" SOL" : "Balance unavailable";
       detail.append(el("summary",short(row.key)+" · "+raw),el("p",row.why));
-      const link=el("a","Check account on Solana Explorer ↗");link.href="https://explorer.solana.com/address/"+row.key;link.target="_blank";link.rel="noreferrer";
+      const link=el("a","Check account on Solana Explorer");link.href="https://explorer.solana.com/address/"+row.key;link.target="_blank";link.rel="noreferrer";
       const use=el("button","Use for live lookup");use.type="button";use.onclick=()=>{
         singleId++;$("oneKey").value=row.key;$("oneKey").focus();$("oneResult").textContent="";
       };
@@ -61,7 +74,7 @@ function compare() {
 function draw() {
   const canvas=$("chart");const points=currentMarket?.points||[];
   canvas.hidden=!points.length;
-  if(!points.length){$("range").textContent="Weekly range unavailable";$("chartdates").textContent="Insufficient price history for this currency.";return;}
+  if(!points.length){$("range").textContent="Weekly range unavailable";$("chartdates").textContent="Refresh prices to request this currency’s chart.";return;}
   const vals=points.map(p=>p[1]), lo=Math.min(...vals), hi=Math.max(...vals);
   $("range").textContent=money(lo)+" – "+money(hi);
   const fmt=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
@@ -79,13 +92,17 @@ function render() {
   currentMarket=marketValue(refreshed.get(currency())||data,currency(),result.total);
   $("amount").textContent=currentMarket?money(currentMarket.value):sol(result.total)+" SOL";
   $("under").textContent=currentMarket ? sol(result.total)+" SOL · priced "+when(currentMarket.stamp*1000) : "Fiat price unavailable for this snapshot";
-  $("count").textContent=result.empty.length+" of "+result.rows.length+" accounts";
+  $("count").textContent=result.empty.length+" of "+result.rows.length+(result.rows.length===1?" account":" accounts");
   $("unit").textContent=currency().toUpperCase();$("threshold").value=thresholds[currency()];
   compare();draw();showVerifiedValue();
 }
 function show(snapshot,label,id) {
   if(id!==version)return;
   const checked=inspect(snapshot); data=snapshot;result=checked;
+  $("address").value="";
+  $("oneKey").value="";$("oneResult").textContent="";singleId++;
+  $("ownerProof").textContent=snapshot.owner;
+  $("ownerProof").href="https://explorer.solana.com/address/"+snapshot.owner;
   verifiedTotal=undefined;
   verifiedStatus="";
   $("verifyGroup").hidden=!result.rows.length;
@@ -94,7 +111,9 @@ function show(snapshot,label,id) {
   $("verifyChanges").replaceChildren();
   $("verifyChanges").hidden=true;
   $("report").hidden=false;$("source").textContent=label+" · "+short(data.owner);
-  $("evidence").textContent="Captured "+when(data.capturedAt)+". Finalized slots "+data.groups.map(x=>x.slot).join(" / ")+".";
+  $("evidence").textContent="Wallet read at slot "+data.ownerRead.context.slot+". "+
+    data.groups.map(g=>(g.program===PROGRAMS[0]?"SPL Token":"Token-2022")+" · "+g.rows.length+" at slot "+g.slot).join(". ")+".";
+  $("recorded").textContent=when(data.capturedAt)+" · "+(label==="Live wallet"?"Finalized mainnet read":"Saved snapshot");
   refreshed=new Map(); requestNumber++; $("reprice").disabled=false;$("priceStatus").textContent="";
   $("choose").open=false;activity("");groups();render();
 }
@@ -106,38 +125,76 @@ async function sample(){
 }
 $("sample").onclick=sample;
 $("currency").onchange=()=>{requestNumber++;$("reprice").disabled=false;$("priceStatus").textContent="";render();};$("threshold").oninput=compare;
-$("reprice").onclick=async()=>{
-  const c=currency(),id=++requestNumber;
-  $("reprice").disabled=true;$("priceStatus").textContent="Checking CoinGecko…";
+async function prices(c) {
   const endpoint="https://api.coingecko.com/api/v3";
   async function get(path) {
-    const reply=await fetch(endpoint+path,{signal:AbortSignal.timeout(12000),credentials:"omit"});
+    const reply=await fetch(endpoint+path,{signal:AbortSignal.timeout(12000),credentials:"omit",redirect:"error"});
     if(!reply.ok)throw Error("Price unavailable");
     return reply.json();
   }
+  const [price,history]=await Promise.all([
+    get("/simple/price?ids=solana&vs_currencies=vnd,usd,eur&include_last_updated_at=true"),
+    get("/coins/solana/market_chart?vs_currency="+c+"&days=7").catch(()=>({prices:[]}))
+  ]);
+  return {spot:price.solana,charts:{[c]:history?.prices || []}};
+}
+$("reprice").onclick=refreshPrices;
+async function refreshPrices(){
+  const c=currency(),id=++requestNumber;
+  $("reprice").disabled=true;$("priceStatus").textContent="Checking CoinGecko…";
   try {
-    const [price,history]=await Promise.all([
-      get("/simple/price?ids=solana&vs_currencies="+c+"&include_last_updated_at=true"),
-      get("/coins/solana/market_chart?vs_currency="+c+"&days=7").catch(()=>({prices:[]}))
-    ]);
+    const market=await prices(c);
     if(id!==requestNumber)return;
-    const updated={capturedAt:new Date().toISOString(),market:{spot:price.solana,charts:{[c]:history.prices}}};
+    const updated={capturedAt:new Date().toISOString(),market};
     const checked=marketValue(updated,c,result.total);
     if(!checked)throw Error("Invalid price");
-    refreshed.set(c,updated);render();
+    refreshed.set(c,updated);
+    if(hosted && !data.market){
+      for(const code of Object.keys(thresholds)) if(!refreshed.has(code))refreshed.set(code,updated);
+    }
+    render();
     $("priceStatus").textContent="Repriced the recorded SOL amount. Wallet slots are shown below.";
   } catch {
     if(id===requestNumber)$("priceStatus").textContent="CoinGecko could not supply a fresh price. Showing the previous figures.";
   } finally {if(id===requestNumber)$("reprice").disabled=false;}
 };
-$("scan").onsubmit=async e=>{
-  e.preventDefault();const key=$("address").value.trim(),id=++version;
-  if(!address(key)){error(id,"Enter a valid public Solana address.");return;}
-  activity("Reading finalized accounts and CoinGecko prices…");
-  try {const r=await fetch("/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({address:key})});
-    if(!r.ok)throw Error();const snapshot=await r.json();if(snapshot.owner!==key)throw Error();show(snapshot,"Wallet check",id);}
-  catch{error(id,"Could not complete this lookup.");}
+const scanErrors={
+  missing_wallet:"The network found no account at this address. Check it and try again.",
+  not_wallet:"Use a personal wallet address. To check one token account, scroll down to the single-account check.",
+  too_large:"That wallet exceeds the online limit. Use the local version to capture it."
 };
+async function scan(key){
+  const id=++version;
+  if(!address(key)){ $("address").value=""; error(id,"Enter a valid public Solana address.");return;}
+  activity("Checking wallet "+short(key)+" on Solana mainnet…",true);
+  try {
+    const r=await fetch("/scan",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({address:key}),signal:AbortSignal.timeout(30000),redirect:"error",cache:"no-store"});
+    const snapshot=await r.json();
+    if(id!==version)return;
+    if(!r.ok){
+      error(id,scanErrors[snapshot?.error]||"Could not read both token programs. Try again later.");
+      return;
+    }
+    if(snapshot.owner!==key)throw Error();
+    inspect(snapshot);
+    show(snapshot,"Live wallet",id);
+    if(hosted){
+      await refreshPrices();
+      if(id===version && !currentMarket && !$("reprice").disabled) $("priceStatus").textContent="Wallet checked. Select Refresh CoinGecko prices to retry the conversion.";
+    }
+  }catch{error(id,"Could not verify this wallet. Try again later.");}
+  finally{if(id===version)lockScan(false);}
+}
+$("choose").ontoggle=()=>{
+  $("scanStatus").textContent=$("choose").open ? $("notice").textContent : "";
+};
+$("address").oninput=()=>{
+  if($("scan").getAttribute("aria-busy")==="true")version++;
+  activity("");
+};
+$("scan").onsubmit=e=>{e.preventDefault();scan($("address").value.trim());};
+$("liveExample").onclick=()=>scan("4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF");
 $("file").onchange=async e=>{
   const file=e.target.files[0];if(!file)return;const id=++version;
   try{if(file.size>16000000)throw Error();show(JSON.parse(await file.text()),"Imported snapshot",id);}
@@ -213,7 +270,7 @@ $("verifyRecorded").onclick=async()=>{
     }
     if(data!==snapshot)return;
     const slots=firstSlot===lastSlot?"slot "+firstSlot:"slots "+firstSlot+"–"+lastSlot;
-    verifiedStatus=count+" of "+rows.length+" recorded accounts qualify. "+
+    verifiedStatus=count+" of "+rows.length+(rows.length===1?" recorded account qualifies. ":" recorded accounts qualify. ")+
       sol(total)+" SOL at finalized "+slots+".";
     status.textContent=verifiedStatus;
     verifiedTotal=total; showVerifiedValue();

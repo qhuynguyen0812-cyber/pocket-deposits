@@ -2,3 +2,28 @@
 .refreshbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-16px 0 26px}.refreshbar span{color:#496157;font-size:13px}.refreshbar button{font-size:13px}
 .single{margin-top:18px;padding:20px;border:1px solid #c7d1c4;border-radius:14px;background:#f3f5ec}.single h2{font-size:21px}.single p{font-size:14px;color:#496157;overflow-wrap:anywhere}.single label{font-size:13px;font-weight:bold;display:block;margin-top:12px}.single .fieldrow{max-width:660px}.single button{white-space:nowrap}#oneResult:not(:empty){margin-top:12px;font-weight:600}.account button{padding:2px 8px;font-size:12px}
 #verifyGroup{margin:12px 0 16px}#verifyGroup small{display:block;margin-top:5px;color:#496157}#verifyStatus:not(:empty){margin-top:8px;font-weight:600}#verifyChanges{padding-left:22px;margin:6px 0;overflow-wrap:anywhere}
+
+#ownerProof,#scanStatus,.amount,#notice{overflow-wrap:anywhere}
+#recorded{display:block;font-size:14px;color:#466154}
+#liveExample{margin-top:10px;font-weight:600}
+#scanStatus:not(:empty){padding-top:6px;font-size:14px;color:#783408}
+#privacy,.menu,.menu input{font-size:14px}
+#address{font-size:16px;min-width:0}
+#choose[open] summary{margin-bottom:6px}
+#choose .menu{max-height:65vh;overflow:auto}
+button:disabled{cursor:wait;opacity:.75}
+@media(max-width:540px){
+  .sourcebar{flex-wrap:wrap;align-items:flex-start}
+  .sourcebar details{width:100%}
+  #choose .menu{position:static;width:100%;box-shadow:none;padding:12px;max-height:none}
+  #recorded{font-size:13px}
+  #liveExample{width:100%}
+  .single .fieldrow{flex-wrap:wrap}
+  .single input{min-height:42px}
+}
+
+h1{ text-wrap:balance }
+.inputbox:has(#choose[open] #scan:not([hidden])) #notice{display:none}
+#choose .menu{z-index:3}
+@media(min-width:541px){.menu{margin-top:4px}}
+@media(max-width:370px){header .brand{font-size:18px}header a{font-size:13px}.currency{white-space:normal}}

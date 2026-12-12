@@ -4,7 +4,7 @@ export const PROGRAMS = [
 ];
 export const SYSTEM = "11111111111111111111111111111111";
 const INCINERATOR = "1nc1nerator11111111111111111111111111111111";
-const GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
+export const GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
 export function address(value) {
