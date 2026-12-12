@@ -309,12 +309,16 @@ $("verifyRecorded").onclick=async()=>{
 };
 sample();
 
+$("showHow").addEventListener("click",()=>{ $("how").open=true; });
+if(location.hash==="#how") $("how").open=true;
+
 let pairVersion=0, pairRead=null, pairPrice=null;
 const pairOut=$("pairResult");
 function invalidatePair(){
   pairVersion++;pairRead=pairPrice=null;pairOut.replaceChildren();
   const custom=$("assetChoice").value==="other";
   $("customMint").hidden=!custom;$("pairMint").required=custom;
+  $("tryJito").disabled=false;
   $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=false);
 }
 $("pairForm").oninput=invalidatePair;
@@ -342,8 +346,22 @@ function displayPair(){
   pairOut.append(link);
 }
 $("currency").addEventListener("change",displayPair);
+const exampleOwner="4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF";
+$("tryJito").onclick=()=>{
+  $("pair").open=true;
+  // Never replace a visitor's own input with the public example.
+  const entered=$("pairWallet").value.trim();
+  if((entered && entered!==exampleOwner) || $("pairMint").value.trim()){
+    pairOut.textContent="Your address is still in the form. Select Try public example to replace it with the public wallet.";
+    $("pairExample").focus();
+    return;
+  }
+  $("pairExample").click();
+  pairOut.focus({preventScroll:true});
+  pairOut.scrollIntoView({block:"center"});
+};
 $("pairExample").onclick=()=>{
-  $("pairWallet").value="4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF";
+  $("pairWallet").value=exampleOwner;
   $("assetChoice").selectedIndex=1;$("pairMint").value="";
   invalidatePair();$("pairForm").requestSubmit();
 };
@@ -357,6 +375,7 @@ $("pairForm").onsubmit=async e=>{
     pairOut.textContent="Use a public wallet address and a different token mint address.";
     return;
   }
+  $("tryJito").disabled=true;
   $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=true);
   pairOut.textContent="Checking one account on Solana mainnet…";
   try{
@@ -378,6 +397,9 @@ $("pairForm").onsubmit=async e=>{
       err.message==="mint"?"The token mint could not be confirmed. Check its address.":
       "Could not verify this deposit. Try again later.";
   }finally{
-    if(id===pairVersion)$("pairForm").querySelectorAll("button").forEach(b=>b.disabled=false);
+    if(id===pairVersion){
+      $("tryJito").disabled=false;
+      $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=false);
+    }
   }
 };

@@ -50,3 +50,16 @@ h1{ text-wrap:balance }
 #pairResult strong,#pairResult small{display:block}
 #pairResult a{display:inline-block;margin-top:5px;font-size:14px}
 @media(max-width:650px){#pairForm{grid-template-columns:minmax(0,1fr)}.pairButtons button{flex-grow:1}}
+
+.threshold span{flex:none;white-space:nowrap}
+.threshold input{flex:1;width:0;font-size:16px}
+.tryRow{display:flex;align-items:center;gap:14px;margin:0 0 14px}
+.tryRow button{flex:none;min-height:44px;background:#143c32;color:#f6fae9;font-weight:650}
+.tryRow small{max-width:60ch;color:#405a4e}
+.tryRow button:hover,.pairButtons button:first-child:hover{background:#215a4c}
+:focus-visible{outline:3px solid #a85017;outline-offset:3px}
+.balance a:focus-visible{outline-color:#f9c759}
+#pairResult{scroll-margin-block:18px}
+@media(max-width:550px){.tryRow{flex-direction:column;align-items:stretch;gap:6px}.tryRow small{font-size:13px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:700px){.currency{flex-wrap:wrap;max-width:100%}#currency{max-width:100%}}

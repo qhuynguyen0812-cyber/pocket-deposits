@@ -2,7 +2,7 @@
 
 See how much SOL sits in empty token accounts, in the currency you use. Choose a minimum amount worth your attention and see how often the recorded SOL would have cleared it during the week shown on the chart. A newcomer can try the documented public example without connecting a wallet.
 
-**Try a live check in the browser.** [Open Pocket Deposits](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/), expand **Check a wallet for one token** and select **Try public example**. On 12 December UTC, the example wallet's standard JitoSOL account was empty with 0.00203928 SOL at slot 480704632. Switch to USDC and press **Check deposit**. That account still held tokens at slot 480704639. Results may change. The SOL amount is gross, before fees. This tool cannot sign, close an account or transfer funds.
+**Try a live check in the browser.** [Open Pocket Deposits](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/), then select **Try a live example**. It checks a public account without asking for your own address. On 12 December UTC, the example wallet's standard JitoSOL account was empty with 0.00203928 SOL at slot 480704632. Switch to USDC and press **Check deposit**. That account still held tokens at slot 480704639. Results may change. The SOL amount is gross, before fees. This tool cannot sign, close an account or transfer funds.
 
 ## Try it
 

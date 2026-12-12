@@ -2,12 +2,16 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
 <title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how">How it works</a></header>
-<main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Token accounts hold a small deposit in SOL. Review what remains after the tokens are gone. This tool only reads balances and never moves SOL.</p></div>
+<body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
+<main><div class="heading"><div><h1>Where did my SOL go?</h1><p>After you sell a token, its empty account can still hold SOL. Check one token live or explore the saved example. No wallet connection or transfer.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
+<div class="tryRow">
+<button id="tryJito" type="button" aria-controls="pair">Try a live example</button>
+<small>Checks a public JitoSOL account via PublicNode and requests the SOL price from CoinGecko. You don’t need an address.</small>
+</div>
 <details id="pair">
 <summary>Check a wallet for one token</summary>
-<p>Sold a token? Its usual account may still hold a SOL deposit. This checks just that account. The report below stays separate.</p>
+<p>Enter a public wallet address to check the standard account for one token. The saved report below stays separate.</p>
 <form id="pairForm">
 <label>Public wallet address<input id="pairWallet" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste a Solana address" required></label>
 <label>Token<select id="assetChoice"><option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</option><option value="J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn">JitoSOL</option><option value="other">Another token…</option></select></label>
@@ -15,7 +19,7 @@
 <small>PublicNode receives the public addresses. CoinGecko receives a SOL price request only. Never enter a recovery phrase or private key.</small>
 <div class="pairButtons"><button type="submit">Check deposit</button><button type="button" id="pairExample">Try public example</button></div>
 </form>
-<div id="pairResult" role="status" aria-live="polite"></div>
+<div id="pairResult" role="status" aria-live="polite" tabindex="-1"></div>
 </details>
 <section class="inputbox"><div class="sourcebar"><div><strong id="source">Loading public example…</strong><small id="recorded" aria-live="polite"></small></div><details id="choose"><summary>Open snapshot</summary><div class="menu">
 <form id="scan" hidden><label for="address">Solana public address</label><div class="fieldrow"><input id="address" type="text" autocorrect="off" autocapitalize="none" aria-describedby="privacy scanStatus" autocomplete="off" spellcheck="false" required><button>Check</button></div>
@@ -25,7 +29,7 @@
 </div></details></div><button id="liveExample" type="button" hidden>Check the example wallet live</button><div id="notice" role="status"></div></section>
 <div id="report" hidden>
 <div class="cards"><section class="balance"><h2>SOL in empty accounts</h2><div class="amount" id="amount"></div><div id="under"></div><div class="balancefoot"><span id="count"></span><a href="#accounts">See accounts</a></div></section>
-<section class="decision"><h2>Is it worth reviewing?</h2><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
+<section class="decision"><h2>Is it worth reviewing?</h2><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
 <section class="trend"><div class="trendhead"><div><h2>Seven days of prices</h2><p>The balance stays fixed. Only the SOL price changes.</p></div><b id="range"></b></div><div id="minimumKey" hidden><span id="minimumText"></span><span id="lastHit"></span></div><canvas id="chart" aria-describedby="chartdates minimumKey frequency" aria-label="Seven-day price history of SOL held in the selected empty accounts" role="img"></canvas><div class="chartfoot"><span id="chartdates"></span><a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">Data provided by CoinGecko</a></div></section>
 <div class="refreshbar"><button type="button" id="reprice">Refresh CoinGecko prices</button><span id="priceStatus" role="status"></span></div>
 <section id="accounts"><h2>Which accounts are included?</h2><p>Each token account has a separate address. Open a row to check its mint and the reason it appears here.</p>
