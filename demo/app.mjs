@@ -1,4 +1,4 @@
-import {inspect, inspectSingle, recheckBatch, marketValue, sol, address, PROGRAMS} from "./core.mjs";
+import {inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -68,17 +68,30 @@ function compare() {
   $("comparison").textContent=(difference===0?"Exactly at your minimum":delta+(difference>0?" above":" below")+" your minimum")+" at the recorded price, before any fees.";
   const points=currentMarket.points;
   if(points.length){
-    const above=points.filter(([, value])=>value>=n).length;
-    $("frequency").textContent="At or above this minimum at "+above+" of "+points.length+" price observations in the past week.";
+    const above=minimumReport(points,n).hits;
+    $("frequency").textContent="At or above this minimum at "+above+" of "+points.length+" recorded prices in the week shown.";
   }
 }
 function draw() {
   const canvas=$("chart");const points=currentMarket?.points||[];
   canvas.hidden=!points.length;
+  $("minimumKey").hidden=true;
+  $("lastHit").textContent="";
+  $("minimumText").textContent="";
   if(!points.length){$("range").textContent="Weekly range unavailable";$("chartdates").textContent="Refresh prices to request this currency’s chart.";return;}
+  const minimum=$("threshold").valueAsNumber;
+  const stats=result.empty.length ? minimumReport(points, minimum) : null;
   const vals=points.map(p=>p[1]), lo=Math.min(...vals), hi=Math.max(...vals);
+  if(stats){
+    $("minimumKey").hidden=false;
+    $("minimumKey").classList.toggle("inside",stats.within);
+    $("minimumText").textContent=money(minimum)+" minimum";
+    $("lastHit").textContent=stats.hits===0 ? "No recorded price reached it." :
+      stats.hits===points.length ? "Every recorded price met it." :
+      "Last met on "+when(stats.last)+".";
+  }
   $("range").textContent=money(lo)+" – "+money(hi);
-  const fmt=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"});
+  const fmt=t=>new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
   $("chartdates").textContent=fmt(points[0][0])+" – "+fmt(points.at(-1)[0])+" UTC · "+points.length+" prices";
   const rect=canvas.getBoundingClientRect(), ratio=window.devicePixelRatio||1;
   canvas.width=Math.max(1,Math.round(rect.width*ratio));canvas.height=Math.max(1,Math.round(rect.height*ratio));
@@ -87,6 +100,13 @@ function draw() {
   const xy=points.map(([t,v])=>[2+(w-4)*(t-first)/span,lo===hi?h/2:6+(h-12)*(hi-v)/(hi-lo)]);
   ctx.beginPath();ctx.moveTo(xy[0][0],h);for(const [x,y] of xy)ctx.lineTo(x,y);ctx.lineTo(xy.at(-1)[0],h);ctx.closePath();ctx.fillStyle="#deebcb";ctx.fill();
   ctx.beginPath();xy.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle="#357052";ctx.lineWidth=2;ctx.stroke();
+  if(stats?.within){
+    const y=lo===hi ? h/2 : 6+(h-12)*(hi-minimum)/(hi-lo);
+    ctx.save();
+    ctx.beginPath();ctx.moveTo(1,y);ctx.lineTo(w-1,y);
+    ctx.strokeStyle="#984817";ctx.lineWidth=1.6;ctx.setLineDash([6,4]);ctx.stroke();
+    ctx.restore();
+  }
 }
 function render() {
   if(!data)return;
@@ -125,7 +145,7 @@ async function sample(){
   catch{error(id,"Could not open the example.");}
 }
 $("sample").onclick=sample;
-$("currency").onchange=()=>{requestNumber++;$("reprice").disabled=false;$("priceStatus").textContent="";render();};$("threshold").oninput=compare;
+$("currency").onchange=()=>{requestNumber++;$("reprice").disabled=false;$("priceStatus").textContent="";render();};$("threshold").oninput=()=>{compare();draw();};
 async function prices(c) {
   const endpoint="https://api.coingecko.com/api/v3";
   async function get(path) {

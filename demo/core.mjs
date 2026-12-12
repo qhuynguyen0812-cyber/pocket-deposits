@@ -133,3 +133,18 @@ export function sol(lamports) {
   return (n / 1000000000n).toString() + ((n % 1000000000n) ? "." +
     (n % 1000000000n).toString().padStart(9,"0").replace(/0+$/,"") : "");
 }
+
+// Count observations, never hours. CoinGecko's last sample may be off the hour.
+export function minimumReport(points, minimum) {
+  if (!Number.isFinite(minimum) || minimum < 0 || !points.length) return null;
+  let low = Infinity, high = -Infinity, hits = 0, last = null;
+  for (const [time, value] of points) {
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+    if (value >= minimum) {
+      hits++;
+      last = time;
+    }
+  }
+  return {hits, last, low, high, within: low <= minimum && minimum <= high};
+}

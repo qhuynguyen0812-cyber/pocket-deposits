@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {inspect, inspectSingle, recheckBatch, marketValue, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
+import {inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
 
 const example=JSON.parse(fs.readFileSync(new URL("./demo/sample.json",import.meta.url)));
 function fixture(change=()=>{}) {
@@ -222,4 +222,26 @@ test("packaged app serves the wallet form and exposes only the demo assets",asyn
   }
   assert.equal((await get("/scan")).status,405);
   assert.equal((await get("/scan?owner=123")).status,404);
+});
+
+test("minimum uses the last qualifying observation, including equality",()=>{
+  const data=[[40,5],[50,7],[85,8],[90,7],[100,5]];
+  assert.deepEqual(minimumReport(data,7),{low:5,high:8,hits:3,last:90,within:true});
+  assert.equal(minimumReport(data,8).last,85);
+  assert.equal(minimumReport(data,5).hits,data.length);
+});
+test("out-of-range and constant series do not invent a crossing",()=>{
+  const flat=[[1,7],[2,7]];
+  assert.deepEqual(minimumReport(flat,8),{low:7,high:7,hits:0,last:null,within:false});
+  assert.equal(minimumReport(flat,7).within,true);
+  assert.equal(minimumReport(flat,0).within,false);
+  for (const value of [NaN,-1,Infinity]) assert.equal(minimumReport(flat,value),null);
+  assert.equal(minimumReport([],1),null);
+});
+test("the two published VND comparisons reproduce from the dated sample",()=>{
+  const {points}=marketValue(example,"vnd",inspect(example).total);
+  assert.equal(points.length,169);
+  assert.equal(minimumReport(points,20000).hits,15);
+  assert.equal(minimumReport(points,15000).hits,169);
+  assert.equal(minimumReport(points,20000).last,points.filter(p=>p[1]>=20000).at(-1)[0]);
 });

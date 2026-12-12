@@ -1,12 +1,12 @@
 # Pocket Deposits
 
-See how much SOL sits in empty token accounts, in the currency you use. Choose a minimum amount worth your attention and see how often the recorded SOL would have cleared it at last week's prices. A newcomer can try the documented public example without connecting a wallet.
+See how much SOL sits in empty token accounts, in the currency you use. Choose a minimum amount worth your attention and see how often the recorded SOL would have cleared it during the week shown on the chart. A newcomer can try the documented public example without connecting a wallet.
 
 **Start with the saved example.** Six of 41 token accounts meet the checks, totaling 0.01223568 SOL. That is a deposit balance before any network costs. The app only reads public data. It cannot close accounts or transfer SOL.
 
 ## Try it
 
-[Open the public example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/). In VND, try a 20,000 đồng minimum. Lower it to 15,000 and compare how often the same deposit cleared each amount. Open **Empty accounts to review** and inspect a mint. **Recheck recorded accounts** reads the saved list again on mainnet. The static page also accepts saved files.
+[Open the public example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/). In VND, try a 20,000 đồng minimum. From 4 to 11 December 2026 (UTC), the deposit met the minimum at 15 of 169 recorded prices. Try 15,000 VND and all 169 qualify. The dashed line marks a minimum inside the chart range. The date below the chart identifies the sample week. The count measures observations, not time above the minimum or a forecast. Open **Empty accounts to review** and inspect a mint. **Recheck recorded accounts** reads the saved list again on mainnet. The static page also accepts saved files.
 
 ### Find accounts for a wallet
 

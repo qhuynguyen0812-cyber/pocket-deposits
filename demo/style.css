@@ -27,3 +27,11 @@ h1{ text-wrap:balance }
 #choose .menu{z-index:3}
 @media(min-width:541px){.menu{margin-top:4px}}
 @media(max-width:370px){header .brand{font-size:18px}header a{font-size:13px}.currency{white-space:normal}}
+
+#minimumKey{margin-top:12px;display:flex;gap:4px 18px;flex-wrap:wrap;font-size:14px;color:#3e554c}
+#minimumText{font-weight:650;color:#863f14}
+#minimumKey.inside #minimumText:before{content:"";display:inline-block;width:24px;vertical-align:middle;margin-right:7px;border-top:2px dashed #984817}
+#chart{height:116px}
+#frequency:not(:empty){display:block;margin-top:8px;color:#355748}
+.trendhead #range{white-space:normal;overflow-wrap:anywhere}
+.decision,.trendhead>*,#minimumText,#lastHit{min-width:0;overflow-wrap:anywhere}
