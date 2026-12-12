@@ -1,4 +1,4 @@
-import {inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs";
+import {checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -146,18 +146,22 @@ async function sample(){
 }
 $("sample").onclick=sample;
 $("currency").onchange=()=>{requestNumber++;$("reprice").disabled=false;$("priceStatus").textContent="";render();};$("threshold").oninput=()=>{compare();draw();};
-async function prices(c) {
+async function gecko(path) {
   const endpoint="https://api.coingecko.com/api/v3";
-  async function get(path) {
+
     const reply=await fetch(endpoint+path,{signal:AbortSignal.timeout(12000),credentials:"omit",redirect:"error"});
     if(!reply.ok)throw Error("Price unavailable");
     return reply.json();
-  }
+}
+async function solPrice(){
+  return (await gecko("/simple/price?ids=solana&vs_currencies=vnd,usd,eur&include_last_updated_at=true")).solana;
+}
+async function prices(c) {
   const [price,history]=await Promise.all([
-    get("/simple/price?ids=solana&vs_currencies=vnd,usd,eur&include_last_updated_at=true"),
-    get("/coins/solana/market_chart?vs_currency="+c+"&days=7").catch(()=>({prices:[]}))
+    solPrice(),
+    gecko("/coins/solana/market_chart?vs_currency="+c+"&days=7").catch(()=>({prices:[]}))
   ]);
-  return {spot:price.solana,charts:{[c]:history?.prices || []}};
+  return {spot:price,charts:{[c]:history?.prices || []}};
 }
 $("reprice").onclick=refreshPrices;
 async function refreshPrices(){
@@ -251,7 +255,7 @@ async function rpc(method,params) {
       signal:AbortSignal.timeout(12000),body:JSON.stringify({id:1,jsonrpc:"2.0",method,params})
     });
     if(!r.ok)throw Error("RPC unavailable");
-    const j=await r.json();if(j.error||j.result===undefined)throw Error("RPC unavailable");
+    const j=await r.json();if(j.jsonrpc!=="2.0"||j.id!==1||j.error||j.result===undefined)throw Error("RPC unavailable");
     return j.result;
 }
 
@@ -304,3 +308,76 @@ $("verifyRecorded").onclick=async()=>{
   }
 };
 sample();
+
+let pairVersion=0, pairRead=null, pairPrice=null;
+const pairOut=$("pairResult");
+function invalidatePair(){
+  pairVersion++;pairRead=pairPrice=null;pairOut.replaceChildren();
+  const custom=$("assetChoice").value==="other";
+  $("customMint").hidden=!custom;$("pairMint").required=custom;
+  $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=false);
+}
+$("pairForm").oninput=invalidatePair;
+$("assetChoice").onchange=invalidatePair;
+function displayPair(){
+  if(!pairRead)return;
+  const {key,kind,slot,why,lamports}=pairRead;
+  const isEmpty=kind==="empty";
+  const lead=isEmpty ? sol(lamports)+" SOL in one empty account" :
+    kind==="missing" ? "No standard account for this token" :
+    kind==="occupied" ? "This account still holds tokens" : "Check this account separately";
+  const hint=isEmpty ? "Gross deposit before fees. Only the associated account is included." :
+    kind==="missing" ? "This wallet may have other accounts for the same token." :
+    kind==="occupied" ? "It does not qualify as an empty account." : why+".";
+  const title=el("strong",lead);
+  pairOut.replaceChildren(title);
+  if(isEmpty && pairPrice){
+    const value=marketValue(pairPrice,currency(),BigInt(lamports));
+    if(value)pairOut.append(el("span",money(value.value)+" at the CoinGecko price from "+when(value.stamp*1000)+"."));
+    else pairOut.append(el("span","No fresh price available for this currency."));
+  }else if(isEmpty)pairOut.append(el("span","Checking the SOL price…"));
+  pairOut.append(el("p",hint),el("small","Finalized slot "+slot+" · "+short(key)));
+  const link=el("a","View account on Solana Explorer");
+  link.href="https://explorer.solana.com/address/"+key;link.target="_blank";link.rel="noreferrer";
+  pairOut.append(link);
+}
+$("currency").addEventListener("change",displayPair);
+$("pairExample").onclick=()=>{
+  $("pairWallet").value="4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF";
+  $("assetChoice").selectedIndex=1;$("pairMint").value="";
+  invalidatePair();$("pairForm").requestSubmit();
+};
+$("pairForm").onsubmit=async e=>{
+  e.preventDefault();invalidatePair();
+  const id=pairVersion,owner=$("pairWallet").value.trim();
+  const mint=$("assetChoice").value==="other"?$("pairMint").value.trim():$("assetChoice").value;
+  if(!address(owner)||!address(mint)||owner===mint){
+    if(!address(owner))$("pairWallet").value="";
+    if(!address(mint))$("pairMint").value="";
+    pairOut.textContent="Use a public wallet address and a different token mint address.";
+    return;
+  }
+  $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=true);
+  pairOut.textContent="Checking one account on Solana mainnet…";
+  try{
+    const result=await checkDeposit(owner,mint,rpc);
+    if(id!==pairVersion)return;
+    pairRead=result;displayPair();
+    if(result.kind==="empty"){
+      let price={};
+      try {
+        const spot=await solPrice();
+        price={market:{spot},capturedAt:new Date().toISOString()};
+      }catch{}
+      if(id!==pairVersion)return;
+      pairPrice=price;displayPair();
+    }
+  }catch(err){
+    if(id!==pairVersion)return;
+    pairOut.textContent=err.message==="wallet"?"Enter a personal wallet address active on mainnet.":
+      err.message==="mint"?"The token mint could not be confirmed. Check its address.":
+      "Could not verify this deposit. Try again later.";
+  }finally{
+    if(id===pairVersion)$("pairForm").querySelectorAll("button").forEach(b=>b.disabled=false);
+  }
+};

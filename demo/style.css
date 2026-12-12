@@ -35,3 +35,18 @@ h1{ text-wrap:balance }
 #frequency:not(:empty){display:block;margin-top:8px;color:#355748}
 .trendhead #range{white-space:normal;overflow-wrap:anywhere}
 .decision,.trendhead>*,#minimumText,#lastHit{min-width:0;overflow-wrap:anywhere}
+
+#pair{border:1px solid #afc3ae;border-radius:12px;background:#fcfcf5;margin-bottom:14px;padding:13px 16px}
+#pair summary{font-weight:650}
+#pair p{margin:9px 0;color:#415b50}
+#pairForm{display:grid;grid-template-columns:minmax(0,2fr) minmax(150px,1fr);gap:11px 16px}
+#pairForm label{min-width:0;font-size:14px;font-weight:600}
+#pairForm input,#assetChoice{display:block;width:100%;font-size:16px;font-weight:400;margin-top:4px;padding:9px;border:1px solid #a7b5a7;background:white;border-radius:7px;min-height:44px}
+#customMint,#pairForm small,.pairButtons{grid-column:1/-1}
+#pairForm small{color:#466154}
+.pairButtons{display:flex;gap:8px;flex-wrap:wrap}
+.pairButtons button:first-child{background:#143c32;color:#f6fae9}
+#pairResult:not(:empty){margin-top:14px;background:#e8eee2;border-radius:8px;padding:14px;overflow-wrap:anywhere}
+#pairResult strong,#pairResult small{display:block}
+#pairResult a{display:inline-block;margin-top:5px;font-size:14px}
+@media(max-width:650px){#pairForm{grid-template-columns:minmax(0,1fr)}.pairButtons button{flex-grow:1}}

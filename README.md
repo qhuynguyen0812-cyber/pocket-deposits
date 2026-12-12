@@ -2,9 +2,17 @@
 
 See how much SOL sits in empty token accounts, in the currency you use. Choose a minimum amount worth your attention and see how often the recorded SOL would have cleared it during the week shown on the chart. A newcomer can try the documented public example without connecting a wallet.
 
-**Start with the saved example.** Six of 41 token accounts meet the checks, totaling 0.01223568 SOL. That is a deposit balance before any network costs. The app only reads public data. It cannot close accounts or transfer SOL.
+**Try a live check in the browser.** [Open Pocket Deposits](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/), expand **Check a wallet for one token** and select **Try public example**. On 12 December UTC, the example wallet's standard JitoSOL account was empty with 0.00203928 SOL at slot 480704632. Switch to USDC and press **Check deposit**. That account still held tokens at slot 480704639. Results may change. The SOL amount is gross, before fees. This tool cannot sign, close an account or transfer funds.
 
 ## Try it
+
+### Check one token on your phone
+
+Paste a public wallet address and select USDC, JitoSOL or **Another token…** for a mint address. The live result has its own price timestamp and Explorer link. The report below it is a separate snapshot. A single lookup only checks the standard associated account for that wallet and mint. The same person may have additional accounts. Use a full scan below to discover those.
+
+The browser derives both possible addresses locally using the [Associated Token Program's seed order](https://github.com/solana-program/associated-token-account/blob/main/interface/src/address.rs) and the [Solana PDA algorithm](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/pda/pda-derivation.mdx). After checking the mainnet genesis, it sends the wallet, mint and both candidates to PublicNode in [one finalized read](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getmultipleaccounts.mdx). The mint's program selects the relevant candidate. A missing account, an incomplete response and an empty account have different outcomes. Only an eligible balance triggers a SOL price request to CoinGecko. A failed price request leaves the SOL amount visible.
+
+### Explore a recorded week
 
 [Open the public example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/). In VND, try a 20,000 đồng minimum. From 4 to 11 December 2026 (UTC), the deposit met the minimum at 15 of 169 recorded prices. Try 15,000 VND and all 169 qualify. The dashed line marks a minimum inside the chart range. The date below the chart identifies the sample week. The count measures observations, not time above the minimum or a forecast. Open **Empty accounts to review** and inspect a mint. **Recheck recorded accounts** reads the saved list again on mainnet. The static page also accepts saved files.
 
@@ -45,6 +53,8 @@ Run `node --test test.mjs` (Node 22+) for the offline checks. Run `python verify
 Built during the December 2026 Long Tail hackathon. AI assistance was used for research, implementation, testing and demo preparation.
 
 ## Screenshots
+
+![One live JitoSOL account in the public example with a VND conversion and finalized slot](output/playwright/one-token.png)
 
 ![Wallet overview showing six empty accounts priced in Vietnamese dong](output/playwright/wallet-overview.png)
 

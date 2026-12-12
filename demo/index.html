@@ -5,6 +5,18 @@
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Token accounts hold a small deposit in SOL. Review what remains after the tokens are gone. This tool only reads balances and never moves SOL.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
+<details id="pair">
+<summary>Check a wallet for one token</summary>
+<p>Sold a token? Its usual account may still hold a SOL deposit. This checks just that account. The report below stays separate.</p>
+<form id="pairForm">
+<label>Public wallet address<input id="pairWallet" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste a Solana address" required></label>
+<label>Token<select id="assetChoice"><option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</option><option value="J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn">JitoSOL</option><option value="other">Another token…</option></select></label>
+<label id="customMint" hidden>Token mint address<input id="pairMint" placeholder="Paste the token’s mint address" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></label>
+<small>PublicNode receives the public addresses. CoinGecko receives a SOL price request only. Never enter a recovery phrase or private key.</small>
+<div class="pairButtons"><button type="submit">Check deposit</button><button type="button" id="pairExample">Try public example</button></div>
+</form>
+<div id="pairResult" role="status" aria-live="polite"></div>
+</details>
 <section class="inputbox"><div class="sourcebar"><div><strong id="source">Loading public example…</strong><small id="recorded" aria-live="polite"></small></div><details id="choose"><summary>Open snapshot</summary><div class="menu">
 <form id="scan" hidden><label for="address">Solana public address</label><div class="fieldrow"><input id="address" type="text" autocorrect="off" autocapitalize="none" aria-describedby="privacy scanStatus" autocomplete="off" spellcheck="false" required><button>Check</button></div>
 <small id="privacy">Use a public address only. Never enter a private key or recovery phrase. This service sends it to Solana mainnet. CoinGecko receives only a price request. No wallet connection or signature is needed.</small><p id="scanStatus" role="status"></p></form>

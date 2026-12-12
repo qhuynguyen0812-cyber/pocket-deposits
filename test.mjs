@@ -245,3 +245,70 @@ test("the two published VND comparisons reproduce from the dated sample",()=>{
   assert.equal(minimumReport(points,15000).hits,169);
   assert.equal(minimumReport(points,20000).last,points.filter(p=>p[1]>=20000).at(-1)[0]);
 });
+
+import {associatedKey,checkDeposit,GENESIS} from "./demo/core.mjs";
+
+test("every documented associated account matches the saved chain address",async()=>{
+  for(const g of example.groups)for(const row of g.rows){
+    const mint=row.account.data.parsed.info.mint;
+    assert.equal(await associatedKey(example.owner,mint,g.program),row.pubkey);
+  }
+});
+function pairFixture(){
+  const s=fixture(), g=s.groups[0], row=g.rows[0], owner=s.owner;
+  const mint=row.account.data.parsed.info.mint;
+  const asset={owner:g.program,executable:false,data:{parsed:{type:"mint",info:{isInitialized:true}}}};
+  const values=[s.ownerRead.value,asset,row.account,null];
+  let calls=0;
+  const read=async(method,params)=>{
+    calls++;
+    if(method==="getGenesisHash")return GENESIS;
+    assert.equal(method,"getMultipleAccounts");
+    assert.deepEqual(params[0].slice(0,3),[owner,mint,row.pubkey]);
+    assert.equal(params[0].length,4);
+    assert.deepEqual(params[1],{encoding:"jsonParsed",commitment:"finalized"});
+    return {context:{slot:g.slot},value:values};
+  };
+  return {run:()=>checkDeposit(owner,mint,read),values,count:()=>calls,owner,mint};
+}
+test("one-token view reads wallet, mint and both candidate addresses in one slot",async()=>{
+  const f=pairFixture(), r=await f.run();
+  assert.equal(f.count(),2);assert.equal(r.kind,"empty");assert.equal(r.lamports,f.values[2].lamports);
+  assert.equal(r.slot,example.groups[0].slot);
+});
+test("a missing associated account gives no deposit or whole-wallet claim",async()=>{
+  const f=pairFixture();f.values[2]=null;
+  const r=await f.run();assert.equal(r.kind,"missing");assert.equal(r.lamports,undefined);
+});
+test("a balance or a different closing authority withholds the deposit",async()=>{
+  const f=pairFixture(), info=f.values[2].data.parsed.info;
+  info.tokenAmount.amount="1";
+  assert.equal((await f.run()).kind,"occupied");assert.equal((await f.run()).lamports,null);
+  info.tokenAmount.amount="0";info.closeAuthority=SYSTEM;
+  assert.equal((await f.run()).kind,"review");assert.equal((await f.run()).lamports,null);
+});
+test("bad wallet, mint, program, slot and incomplete arrays fail closed",async()=>{
+  for(const edit of [v=>v.pop(),v=>v[0]=null,v=>v[1].data.parsed.info.isInitialized=false,
+     v=>v[2].owner=PROGRAMS[1],v=>v[2].data.parsed.info.mint=SYSTEM,
+     v=>v[2].data.parsed.info.owner=SYSTEM,v=>v[2]=undefined]){
+    const f=pairFixture();edit(f.values);await assert.rejects(f.run());
+  }
+  const f=pairFixture();
+  await assert.rejects(checkDeposit(f.owner,f.mint,async m=>m==="getGenesisHash"?GENESIS:
+    {context:{slot:0},value:f.values}),/incomplete/);
+});
+test("bad inputs make no requests, a different network stops before reading balances",async()=>{
+  let calls=0;
+  const read=async()=>{calls++;return "not-mainnet";};
+  const f=pairFixture();
+  for(const [a,b] of [["test phrase",f.mint],[f.owner,f.owner],[f.owner,"short"]])
+    await assert.rejects(checkDeposit(a,b,read),/address/);
+  assert.equal(calls,0);await assert.rejects(checkDeposit(f.owner,f.mint,read),/network/);assert.equal(calls,1);
+});
+test("a Token-2022 mint selects its own address even if a legacy row is present",async()=>{
+  const f=pairFixture(),values=f.values;
+  values[1].owner=PROGRAMS[1];values[3]=structuredClone(values[2]);values[3].owner=PROGRAMS[1];
+  values[3].data.parsed.info.tokenAmount.amount="2";
+  const result=await f.run();
+  assert.equal(result.kind,"occupied");assert.equal(result.key,await associatedKey(f.owner,f.mint,PROGRAMS[1]));
+});

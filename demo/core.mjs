@@ -148,3 +148,73 @@ export function minimumReport(points, minimum) {
   }
   return {hits, last, low, high, within: low <= minimum && minimum <= high};
 }
+
+// The Associated Token Program uses (wallet, token program, mint) in that order.
+// These helpers operate only on public address bytes. No signing material.
+const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+function keyBytes(key) {
+  if (!address(key)) throw Error("Invalid public address");
+  let n = 0n;
+  for (const c of key) n = 58n*n + BigInt(ALPHABET.indexOf(c));
+  const bytes = new Uint8Array(32);
+  for (let i=31; i>=0; i--, n>>=8n) bytes[i]=Number(n&255n);
+  return bytes;
+}
+function keyText(bytes) {
+  let n=0n, text="", zeros=0;
+  for (const x of bytes) n=(n<<8n)+BigInt(x);
+  while (zeros<bytes.length && !bytes[zeros]) zeros++;
+  for (; n; n/=58n) text=ALPHABET[Number(n%58n)]+text;
+  return "1".repeat(zeros)+text;
+}
+const P=(1n<<255n)-19n;
+const D=37095705934669439343138083508754565189542113879843219016388785533085940283555n;
+function onCurve(bytes) {
+  // Can these bytes decompress to an Edwards point? The high bit encodes sign.
+  // x² = (y² - 1)/(d y² + 1). Multiplication instead of division changes
+  // this by a square factor, so Euler's criterion gives the same answer.
+  let y=BigInt(bytes[31]&127);
+  for (let i=30;i>=0;i--) y=(y<<8n)+BigInt(bytes[i]);
+  const yy=y*y%P, denom=(D*yy+1n)%P;
+  if (!denom) return false;
+  let a=(yy+P-1n)*denom%P, r=1n;
+  if (!a) return true;
+  for (let e=(P-1n)/2n;e;e>>=1n) {
+    if (e&1n) r=r*a%P;
+    a=a*a%P;
+  }
+  return r===1n;
+}
+export async function associatedKey(owner, mint, program) {
+  if (!PROGRAMS.includes(program)) throw Error("Unknown token program");
+  const seed = new Uint8Array([...keyBytes(owner),...keyBytes(program),...keyBytes(mint),0,
+    ...keyBytes(ATA_PROGRAM),...new TextEncoder().encode("ProgramDerivedAddress")]);
+  for (let bump=255;bump>0;bump--) {
+    seed[96]=bump;
+    const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",seed));
+    if (!onCurve(bytes)) return keyText(bytes);
+  }
+  throw Error("Could not derive address");
+}
+
+export async function checkDeposit(owner,mint,read) {
+  if (!address(owner)||!address(mint)||owner===mint) throw Error("address");
+  const keys=await Promise.all(PROGRAMS.map(p=>associatedKey(owner,mint,p)));
+  if (await read("getGenesisHash",[])!==GENESIS) throw Error("network");
+  const reply=await read("getMultipleAccounts",[[owner,mint,...keys],
+    {encoding:"jsonParsed",commitment:"finalized"}]);
+  const slot=reply?.context?.slot;
+  if (!Number.isSafeInteger(slot)||slot<1||!Array.isArray(reply.value)||reply.value.length!==4)
+    throw Error("incomplete");
+  const [wallet,asset,...accounts]=reply.value;
+  if (!ordinaryWallet(owner,wallet)) throw Error("wallet");
+  const i=PROGRAMS.indexOf(asset?.owner);
+  if (i<0||asset.executable!==false||asset.data?.parsed?.type!=="mint"||
+      asset.data.parsed.info?.isInitialized!==true) throw Error("mint");
+  const key=keys[i], account=accounts[i];
+  if (account===null) return {kind:"missing",slot,key};
+  if (account?.owner!==PROGRAMS[i]||account?.data?.parsed?.info?.mint!==mint||
+      account.data.parsed.info.owner!==owner) throw Error("mismatch");
+  const [kind,why]=classify({pubkey:key,account},PROGRAMS[i],owner,true);
+  return {kind,why,key,slot,lamports:kind==="empty"?account.lamports:null};
+}
