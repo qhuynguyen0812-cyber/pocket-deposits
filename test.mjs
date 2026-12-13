@@ -431,3 +431,14 @@ test("two-token lookup refuses wrong networks and invalid wallet input",async()=
   assert.equal(calls,1);
 });
 
+
+test("the first screen reports the recorded wallet even before the sample request finishes",()=>{
+  const html=fs.readFileSync(new URL("./demo/index.html",import.meta.url),"utf8");
+  const note=html.match(/<aside id="sampleNote"[\s\S]*?<\/aside>/)[0];
+  const report=inspect(example);
+  const date=new Date(example.capturedAt).toLocaleDateString("en-GB",{timeZone:"UTC",dateStyle:"medium"});
+  assert.ok(note.includes("Saved example · "+date));
+  assert.ok(note.includes(report.empty.length+" of "+report.rows.length+" accounts"));
+  assert.ok(note.includes(sol(report.total)+" SOL"));
+  assert.ok(note.includes("before fees"));
+});

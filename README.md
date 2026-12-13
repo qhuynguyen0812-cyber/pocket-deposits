@@ -6,7 +6,7 @@ Selling every token can leave a little SOL in the account that held it. Pocket D
 
 ## Try it
 
-Use the **saved example** without entering an address or calling a live service.
+Use the **saved example** without entering an address or calling a live service. The opening note shows the recorded result while the full example loads. Choose **Why skip an account showing 0.00?** to see the exact balances. Opening your own snapshot hides the example note.
 
 1. Start in **VND**. Six of 41 accounts qualify, holding **0.01223568 SOL** in total before fees.
 2. In **Is it worth reviewing?**, switch between **15.000 ₫** and **20.000 ₫**. The same SOL met the lower minimum at **169 of 169** recorded prices and the higher one at **15 of 169**. The chart covers 4–11 December 2026 UTC. Each point is one observation. The result does not predict a future price.

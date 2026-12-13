@@ -87,3 +87,17 @@ h1{ text-wrap:balance }
   padding:10px 0;border-top:1px solid #bfccb7;margin:10px 0;font-size:15px}
 #pairResult .tokenCheck a{margin:0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 #pairResult .tokenCheck+.tokenCheck{margin-top:-8px}
+
+#sampleNote:not([hidden]){
+  display:flex;align-items:center;justify-content:space-between;
+  gap:8px 28px;background:#fff9e9;border-left:4px solid #d39021;
+  padding:12px 16px;margin:0 0 16px;border-radius:0 10px 10px 0
+}
+#sampleLabel{font-size:13px;font-weight:650;color:#72500e}
+#sampleNote p{margin:3px 0 0}
+#exampleJump{flex:none;max-width:20ch;font-size:14px;font-weight:650;text-underline-offset:3px}
+#differenceSource a,#verifyValue a{display:inline-block;padding-block:4px}
+@media(max-width:780px){
+  #sampleNote:not([hidden]){align-items:flex-start;flex-direction:column}
+  #exampleJump{max-width:none}
+}

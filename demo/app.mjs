@@ -31,9 +31,17 @@ function lockScan(busy) {
   $("scan").setAttribute("aria-busy",String(busy));
 }
 function when(t){return new Date(t).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"})+" UTC";}
+function priceSource(){
+  const link=el("a","Data provided by CoinGecko");
+  link.href="https://www.coingecko.com/en/coins/solana";
+  link.target="_blank";
+  link.rel="noreferrer";
+  return link;
+}
 function showVerifiedValue() {
   const price=verifiedTotal==null ? null : marketValue(refreshed.get(currency())||data,currency(),verifiedTotal);
-  $("verifyValue").textContent=price ? money(price.value)+" at the CoinGecko price from "+when(price.stamp*1000)+"." : "";
+  $("verifyValue").replaceChildren();
+  if(price)$("verifyValue").append(money(price.value)+" at "+when(price.stamp*1000)+" · ",priceSource());
 }
 function groups() {
   const host=$("groups");host.replaceChildren();
@@ -123,6 +131,8 @@ function draw() {
 }
 function showContrast(isExample) {
   const rows=isExample && depositExample(result.rows);
+  // Never attach the public wallet's example to a visitor's own report.
+  $("sampleNote").hidden=!isExample;
   $("why-zero").hidden=$("exampleJump").hidden=!rows;
   $("contrast").replaceChildren();
   if(!rows)return;
@@ -140,6 +150,8 @@ function showContrast(isExample) {
     $("contrast").append(card);
   }
   const price=marketValue(data,currency(),BigInt(rows[0].lamports));
+  $("differenceSource").replaceChildren();
+  if(price)$("differenceSource").append(priceSource());
   const equivalent=price ? "about "+money(price.value)+" at the saved CoinGecko price" : "one extra deposit";
   $("difference").textContent="Each account holds "+sol(rows[0].lamports)+" SOL. Counting both would overstate the total by "+equivalent+".";
 }
@@ -393,8 +405,9 @@ function displayComparison({rows,slot,total}){
   if(gross){
     const value=pairPrice && marketValue(pairPrice,currency(),total);
     pairOut.append(el("div",value
-      ? money(value.value)+" before fees · CoinGecko, "+when(value.stamp*1000)
+      ? money(value.value)+" before fees · "+when(value.stamp*1000)
       : pairPrice?"No fresh price available for this currency.":"Checking the SOL price…"));
+    if(value)pairOut.append(priceSource());
   }
   for(const row of rows){
     const box=el("div","");
@@ -432,7 +445,7 @@ function displayPair(){
   }
   if(isEmpty && pairPrice){
     const value=marketValue(pairPrice,currency(),BigInt(lamports));
-    if(value)pairOut.append(el("span",money(value.value)+" at the CoinGecko price from "+when(value.stamp*1000)+"."));
+    if(value)pairOut.append(el("div",money(value.value)+" before fees · "+when(value.stamp*1000)),priceSource());
     else pairOut.append(el("span","No fresh price available for this currency."));
   }else if(isEmpty)pairOut.append(el("span","Checking the SOL price…"));
   pairOut.append(el("p",hint),el("small","Finalized slot "+slot+" · "+short(key)));
