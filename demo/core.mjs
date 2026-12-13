@@ -111,21 +111,48 @@ export function inspect(s) {
   return {rows, empty, total, personal};
 }
 
+// Use the decimal form of each parsed quote. Keep the product in base ten
+// until after the comparison. Only labels and graph coordinates need a Number.
+function decimalParts(value) {
+  const [mantissa, exponent = "0"] = String(value).split("e");
+  const [whole, fraction = ""] = mantissa.split(".");
+  return [BigInt(whole + fraction), Number(exponent) - fraction.length];
+}
+
+function quote(lamports, rate) {
+  const [units, exponent] = decimalParts(rate);
+  return String(BigInt(lamports) * units) + "e" + (exponent - 9);
+}
+
+export function compareQuote(amount, minimum) {
+  // A conversion to Number can collapse distinct values to a tie.
+  const display = Number(amount);
+  if (display !== minimum) return display < minimum ? -1 : 1;
+  const [a, powerA] = decimalParts(amount);
+  const [b, powerB] = decimalParts(minimum);
+  const base = Math.min(powerA, powerB);
+  const diff = a * 10n ** BigInt(powerA - base) - b * 10n ** BigInt(powerB - base);
+  return diff === 0n ? 0 : diff < 0n ? -1 : 1;
+}
+
 export function marketValue(snapshot, currency, lamports) {
   const m = snapshot.market, spot = m?.spot?.[currency], stamp = m?.spot?.last_updated_at;
   const captured = Date.parse(snapshot.capturedAt);
-  const factor = Number(lamports) / 1e9;
   if (!Number.isFinite(spot) || spot <= 0 || !Number.isSafeInteger(stamp) ||
       stamp * 1000 > captured + 60000 || captured - stamp * 1000 > 3600000) return null;
   const start = captured - 7 * 86400000;
   const raw = m.charts?.[currency] || [];
   const points = Array.isArray(raw) ? raw.filter(p => Array.isArray(p) && Number.isFinite(p[0]) &&
     p[0] >= start - 3600000 && p[0] <= captured + 60000 && Number.isFinite(p[1]) && p[1] > 0)
-    .map(([t,v])=>[t, v * factor]).sort((a,b)=>a[0]-b[0]) : [];
+    .map(([t,v])=>{
+      const amount = quote(lamports,v);
+      return [t, Number(amount), amount];
+    }).sort((a,b)=>a[0]-b[0]) : [];
   const covered = points.length >= 2 && points[0][0] <= start + 7200000 &&
     points.at(-1)[0] >= captured - 7200000 &&
     points.every((p,i)=>i === 0 || (p[0]-points[i-1][0] > 0 && p[0]-points[i-1][0] <= 7200000));
-  return {value:spot * factor, rate:spot, stamp, points:covered ? points : []};
+  const exact = quote(lamports,spot);
+  return {value:Number(exact), exact, rate:spot, stamp, points:covered ? points : []};
 }
 
 export function sol(lamports) {
@@ -166,15 +193,18 @@ export function tokenLabel(mint) {
 export function minimumReport(points, minimum) {
   if (!Number.isFinite(minimum) || minimum < 0 || !points.length) return null;
   let low = Infinity, high = -Infinity, hits = 0, last = null;
-  for (const [time, value] of points) {
+  let atOrBelow = false;
+  for (const [time, value, amount = value] of points) {
     low = Math.min(low, value);
     high = Math.max(high, value);
-    if (value >= minimum) {
+    const order = compareQuote(amount, minimum);
+    if (order <= 0) atOrBelow = true;
+    if (order >= 0) {
       hits++;
       last = time;
     }
   }
-  return {hits, last, low, high, within: low <= minimum && minimum <= high};
+  return {hits, last, low, high, within: atOrBelow && hits > 0};
 }
 
 // The Associated Token Program uses (wallet, token program, mint) in that order.

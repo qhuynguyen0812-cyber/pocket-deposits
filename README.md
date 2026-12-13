@@ -20,6 +20,8 @@ Use the **saved example** without entering an address or calling a live service.
 
 Open **Choose accounts to set aside** to try a different combination. The preview uses account addresses, so two accounts for one token can be considered separately. It never changes the report, sends your choices to a server or closes an account. A new snapshot clears your choices. The offline tests cover all 64 combinations in VND, USD and EUR.
 
+A minimum counts when the value equals it, even when a floating-point calculation would put it just below. For example, at an illustrative 1,562,500 VND per SOL, 0.0096 SOL reaches 15,000 VND exactly. One lamport less misses the minimum even if both amounts display as 15,000 VND. The comparison uses whole lamports and the decimal form of the price and minimum after JavaScript parses them. It cannot recover digits already lost during parsing.
+
 ### Check two tokens on your phone
 
 Choose **Try a live example**. One finalized Solana read checks the public wallet's standard JitoSOL and USDC accounts together. Each token balance links to its account on Explorer. Compare the exact quantities and see which deposits count. The example can change as the owner uses the wallet. The dated report below it stays separate.

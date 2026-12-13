@@ -1,4 +1,4 @@
-import {planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=plan1";
+import {compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=decimal1";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -166,9 +166,10 @@ function compare() {
   if(!result.empty.length){$("comparison").textContent="No empty accounts passed the checks at these slots.";return;}
   if(!currentMarket){$("comparison").textContent="A dated CoinGecko price is needed to compare your minimum.";return;}
   const difference=currentMarket.value-n;
-  const lessThanUnit = Math.abs(difference)>0 && Math.abs(difference)<(currency()==="vnd"?0.5:0.005);
+  const order=compareQuote(currentMarket.exact,n);
+  const lessThanUnit = order!==0 && Math.abs(difference)<(currency()==="vnd"?0.5:0.005);
   const delta=lessThanUnit?"Less than "+(currency()==="vnd"?"₫1":money(.01)):money(Math.abs(difference));
-  $("comparison").textContent=(difference===0?"Exactly at your minimum":delta+(difference>0?" above":" below")+" your minimum")+" at the recorded price, before any fees.";
+  $("comparison").textContent=(order===0?"Exactly at your minimum":delta+(order>0?" above":" below")+" your minimum")+" at the recorded price, before any fees.";
   const points=currentMarket.points;
   if(points.length){
     const above=minimumReport(points,n).hits;

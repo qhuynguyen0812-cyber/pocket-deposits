@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
+import {compareQuote, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
 
 const example=JSON.parse(fs.readFileSync(new URL("./demo/sample.json",import.meta.url)));
 function fixture(change=()=>{}) {
@@ -519,4 +519,52 @@ test("a derived program address is not a personal wallet even with an empty syst
   assert.equal(inspect(s).total,0n);
   assert.equal(kind(s),"review");
   assert.equal(ordinaryWallet("invalid",s.ownerRead.value),false);
+});
+
+test("a minimum reached exactly counts in VND and USD, even after setting aside a deposit",()=>{
+  for (const [currency,price,lamports,minimum] of [
+    ["vnd",1562500,9600000,15000], ["usd",60,4500000,.27], ["usd",62.5,2080000,.13]
+  ]) {
+    const s=fixture((info,row)=>{row.account.lamports=lamports;});
+    s.market.spot[currency]=price;
+    const series=s.market.charts[currency].map(([time])=>[time,price]);
+    s.market.charts[currency]=series;
+    for (const delta of [-1,0,1]) {
+      const m=marketValue(s,currency,BigInt(lamports+delta));
+      const stats=minimumReport(m.points,minimum);
+      assert.equal(stats.hits,delta<0?0:series.length);
+      assert.equal(stats.within,delta===0);
+      assert.equal(stats.last,delta<0?null:series.at(-1)[0]);
+      if(delta===0) assert.equal(m.value,minimum);
+    }
+    const [first]=s.groups[0].rows;
+    const extra=structuredClone(first);
+    extra.pubkey=example.groups[0].rows.find(x=>x.pubkey!==first.pubkey).pubkey;
+    extra.account.lamports=2039280;
+    s.groups[0].rows.push(extra);
+    const plan=planDeposits(inspect(s),new Set([extra.pubkey]),s,currency,minimum);
+    assert.equal(plan.history.remainingHits,series.length);
+    assert.equal(plan.value,minimum);
+  }
+});
+
+test("a rounded tie at the minimum does not promote a lower quote",()=>{
+  const s=structuredClone(example);
+  s.market.spot.usd=1e-8;
+  s.market.charts.usd=s.market.charts.usd.map(([time])=>[time,1e-8]);
+  for(const d of [-1,0,1]){
+    const m=marketValue(s,"usd",10n**17n+BigInt(d));
+    assert.equal(m.value,1);
+    assert.equal(compareQuote(m.exact,1),d);
+    const stats=minimumReport(m.points,1);
+    assert.equal(stats.hits,d<0?0:169);
+    assert.equal(stats.within,d===0);
+  }
+});
+
+test("a zero balance and scientific notation have well-defined comparisons",()=>{
+  assert.equal(compareQuote("0e-22",0),0);
+  assert.equal(compareQuote("125e-11",1.25e-9),0);
+  assert.equal(compareQuote("125e+19",1.25e21),0);
+  assert.equal(compareQuote("1250000000000000001e-7",125000000000),1);
 });
