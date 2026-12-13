@@ -161,6 +161,7 @@ function render() {
 function show(snapshot,label,id) {
   if(id!==version)return;
   const checked=inspect(snapshot); data=snapshot;result=checked;
+  $("retryExample").hidden=true;
   $("address").value="";
   $("oneKey").value="";$("oneResult").textContent="";singleId++;
   $("ownerProof").textContent=snapshot.owner;
@@ -183,10 +184,26 @@ function show(snapshot,label,id) {
 }
 function error(id,msg){if(id===version)activity(msg+(data?" The previous report is still displayed.":""));}
 async function sample(){
-  const id=++version;activity("Opening documented public example…");
-  try {const r=await fetch("./sample.json");if(!r.ok)throw Error();show(await r.json(),"Public example",id);}
-  catch{error(id,"Could not open the example.");}
+  const id=++version;
+  const retry=$("retryExample");
+  const fromRetry=document.activeElement===retry;
+  retry.hidden=true;
+  activity("Opening saved example…");
+  try {
+    const r=await fetch("./sample.json",{signal:AbortSignal.timeout(8000)});
+    if(!r.ok) throw Error();
+    const snapshot=await r.json();
+    if(id!==version)return;
+    show(snapshot,"Public example",id);
+    if(fromRetry && location.hash!=="#why-zero") $("choose").querySelector("summary").focus({preventScroll:true});
+  } catch {
+    if(id!==version)return;
+    retry.hidden=false;
+    error(id,"Could not open the example. Retry or open a saved JSON file.");
+    if(fromRetry)retry.focus({preventScroll:true});
+  }
 }
+$("retryExample").onclick=sample;
 $("sample").onclick=sample;
 $("currency").onchange=()=>{requestNumber++;$("reprice").disabled=false;$("priceStatus").textContent="";render();};$("threshold").oninput=()=>{compare();draw();};
 async function gecko(path) {
