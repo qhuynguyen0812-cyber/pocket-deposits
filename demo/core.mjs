@@ -49,7 +49,7 @@ function classify(row, program, owner, personal) {
 
 export function ordinaryWallet(owner, account) {
   return account?.owner === SYSTEM && account?.executable === false && account?.space === 0 &&
-    ![SYSTEM,INCINERATOR].includes(owner);
+    ![SYSTEM,INCINERATOR].includes(owner) && address(owner) && onCurve(keyBytes(owner));
 }
 
 export function inspectSingle(key, token, ownerRead, ownerKey) {
@@ -132,6 +132,34 @@ export function sol(lamports) {
   const n = BigInt(lamports);
   return (n / 1000000000n).toString() + ((n % 1000000000n) ? "." +
     (n % 1000000000n).toString().padStart(9,"0").replace(/0+$/,"") : "");
+}
+
+// From the already verified rows only. A selection can only remove lamports.
+// Use the same price observations for both cases, including after a refresh.
+export function planDeposits(report, keep, prices, currency, minimum) {
+  let reserved=0n, count=0;
+  for (const row of report.empty) {
+    if (keep.has(row.key)) {
+      reserved+=BigInt(row.lamports);
+      count++;
+    }
+  }
+  const remaining=report.total-reserved;
+  const all=marketValue(prices,currency,report.total);
+  const rest=marketValue(prices,currency,remaining);
+  const stats=all && minimumReport(all.points,minimum);
+  return {
+    reserved, remaining, count, value:rest?.value ?? null,
+    history:stats && {
+      samples:all.points.length,
+      allHits:stats.hits,
+      remainingHits:minimumReport(rest.points,minimum).hits
+    }
+  };
+}
+
+export function tokenLabel(mint) {
+  return knownMints.get(mint)?.[0] ?? null;
 }
 
 // Count observations, never hours. CoinGecko's last sample may be off the hour.

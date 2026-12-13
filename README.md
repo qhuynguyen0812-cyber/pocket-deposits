@@ -14,6 +14,12 @@ Use the **saved example** without entering an address or calling a live service.
 
 ![At the same Solana slot only the empty JitoSOL account qualifies. A single base unit remains in the USDC account.](output/playwright/one-unit.png)
 
+### What if I plan to use JitoSOL again?
+
+[Try setting one deposit aside](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#plan). With **20,000 VND** selected, choose **Set aside JitoSOL**. That leaves **0.0101964 SOL** across five accounts. The remaining deposits reached the minimum at **0 of 169** prices, compared with **15 of 169** for all six. Both counts use the same recorded week from [CoinGecko](https://www.coingecko.com/en/coins/solana).
+
+Open **Choose accounts to set aside** to try a different combination. The preview uses account addresses, so two accounts for one token can be considered separately. It never changes the report, sends your choices to a server or closes an account. A new snapshot clears your choices. The offline tests cover all 64 combinations in VND, USD and EUR.
+
 ### Check two tokens on your phone
 
 Choose **Try a live example**. One finalized Solana read checks the public wallet's standard JitoSOL and USDC accounts together. Each token balance links to its account on Explorer. Compare the exact quantities and see which deposits count. The example can change as the owner uses the wallet. The dated report below it stays separate.
@@ -49,7 +55,7 @@ Choose **Recheck recorded accounts** to check every token account in the snapsho
 
 The static demo also has a live single-account lookup. Paste a token account, or expand a sample row and choose **Use for live lookup**. **Look up account** sends the token address and its public owner to PublicNode, verifies mainnet and compares finalized account and wallet data. This works in a static browser without a proxy or API key. The result reports the token owner and the actual slot. Full scans use the wallet reader above.
 
-The capture checks the mainnet genesis hash, reads the owner account and queries both SPL Token and Token-2022 for token accounts with finalized commitment. Each group has its own reported slot. Empty candidates require a non-native account, zero raw token units, initialized state, an ordinary system wallet, recognized layout and matching effective closing authority. The calculation sums actual lamports in each candidate. Indexed results are scoped to accounts this wallet owns. Other parties' accounts that name this address only as close authority are outside the view.
+The capture checks the mainnet genesis hash, reads the owner account and queries both SPL Token and Token-2022 for token accounts with finalized commitment. Each group has its own reported slot. Empty candidates require a non-native account, zero raw token units, initialized state, an ordinary system wallet, recognized layout and matching effective closing authority. An off-curve address cannot qualify as a personal wallet even if its system account has no data. An on-curve address alone does not prove control. The calculation sums actual lamports in each candidate. Indexed results are scoped to accounts this wallet owns. Other parties' accounts that name this address only as close authority are outside the view.
 
 A wallet must still be able to authorize closure and choose a destination. Special layouts, wrapped SOL and frozen accounts can have different rules. The report measures gross amounts at the displayed slots; network fees and subsequent activity affect a possible net return. It does not execute or guarantee recovery. See the official [Token processor](https://github.com/solana-program/token/blob/main/program/src/processor.rs) and [Token-2022 processor](https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs).
 

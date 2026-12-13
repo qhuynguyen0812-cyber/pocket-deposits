@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<link rel="modulepreload" href="core.mjs?v=twomints4">
+<link rel="modulepreload" href="core.mjs?v=plan1">
 <link rel="preload" href="sample.json" as="fetch" crossorigin="anonymous">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=firstread"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=plan1"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Selling a token can leave SOL in the account that held it. Check without connecting a wallet or moving funds.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
@@ -42,6 +42,27 @@
   <button type="button" aria-controls="threshold frequency chart"></button>
   <button type="button" aria-controls="threshold frequency chart"></button>
 </div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
+<section id="plan" aria-labelledby="planTitle" hidden>
+  <div class="planTop">
+    <div><h2 id="planTitle">Using a token again soon?</h2>
+      <p>Leave its account out of the estimate. You may need the deposit again next time.</p></div>
+    <button type="button" id="tryKeep" aria-controls="planOutput planList" hidden>Set aside JitoSOL</button>
+  </div>
+  <div id="planOutput" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <strong id="planAmount"></strong><p id="planCount"></p>
+    <div id="planHistory" hidden>
+      <div><span>All empty accounts</span><span class="rail"><span id="planBefore"></span></span><b id="beforeHits"></b></div>
+      <div><span>After setting aside</span><span class="rail"><span id="planAfter"></span></span><b id="afterHits"></b></div>
+    </div>
+    <small id="planPrice"></small>
+  </div>
+  <details id="planChoices"><summary>Choose accounts to set aside</summary>
+    <p>Each choice applies to one account. Check its address on Explorer if you are unsure.</p>
+    <fieldset id="planList"><legend>Exclude from this estimate</legend></fieldset>
+  </details>
+  <div class="planBottom"><small>Preview only. Your wallet and the original report stay unchanged.</small>
+    <button type="button" id="resetPlan" hidden>Clear choices</button></div>
+</section>
 <section id="why-zero" aria-labelledby="whyTitle" hidden>
   <div class="lessonHead"><h2 id="whyTitle">When 0.00 hides a balance</h2><small id="lessonSource"></small></div>
   <p>At two decimal places, both token balances look empty. Only one is.</p>
@@ -57,4 +78,4 @@
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs?v=firstread"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=plan1"></script></body></html>

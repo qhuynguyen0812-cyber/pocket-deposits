@@ -1,4 +1,4 @@
-import {compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=twomints4";
+import {planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=plan1";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -73,7 +73,89 @@ for (const [index, button] of choices.entries()) {
     draw();
   };
 }
+// Choices are in memory, tied to the current snapshot, and never sent to an RPC.
+const keep=new Set();
+const controls=new Map();
+let exampleKey=null;
+function buildPlan() {
+  keep.clear();
+  controls.clear();
+  exampleKey=null;
+  $("planChoices").open=false;
+  $("plan").hidden=!result.empty.length;
+  const box=$("planList");
+  box.classList.toggle("longList",result.empty.length>8);
+  box.replaceChildren(el("legend","Exclude from this estimate"));
+  for (const row of result.empty) {
+    const label=el("label","");
+    const cb=document.createElement("input");
+    cb.type="checkbox";
+    cb.autocomplete="off";
+    const name=tokenLabel(row.mint);
+    const title=name || "Token "+short(row.mint);
+    const desc=el("span",title);
+    desc.append(el("small","Account "+short(row.key)));
+    label.append(cb,desc,el("span",sol(row.lamports)+" SOL"));
+    const link=el("a","Explorer ↗");
+    link.href="https://explorer.solana.com/address/"+row.key;
+    link.target="_blank";link.rel="noreferrer";
+    link.setAttribute("aria-label","Verify "+row.key+" on Solana Explorer");
+    const line=el("div","");
+    line.append(label,link);
+    box.append(line);
+    controls.set(row.key,cb);
+    cb.onchange=()=>{
+      if(cb.checked)keep.add(row.key);else keep.delete(row.key);
+      displayPlan();
+    };
+    if(showingExample && name==="JitoSOL") exampleKey=row.key;
+  }
+  $("tryKeep").hidden=!exampleKey;
+}
+function displayPlan() {
+  const active=keep.size>0;
+  $("resetPlan").hidden=$("planOutput").hidden=!active;
+  $("tryKeep").textContent=keep.has(exampleKey)?"Include JitoSOL again":"Set aside JitoSOL";
+  if(!active) {
+    for(const id of ["planAmount","planCount","planPrice","beforeHits","afterHits"])
+      $(id).replaceChildren();
+    return;
+  }
+  const minimum=$("threshold").valueAsNumber;
+  const plan=planDeposits(result,keep,refreshed.get(currency())||data,currency(),minimum);
+  const amount=sol(plan.remaining)+" SOL"+(plan.value===null?"":" (about "+money(plan.value)+")");
+  const left=result.empty.length-plan.count;
+  $("planAmount").textContent=amount+" left to review before fees";
+  const parts=[left+" of "+result.empty.length+ (result.empty.length===1?" empty account":" empty accounts")+" left. "+sol(plan.reserved)+" SOL set aside."];
+  const h=plan.history;
+  $("planHistory").hidden=!h;
+  if(h) {
+    const limit=minimum.toLocaleString(currency()==="vnd"?"vi-VN":"en-US",
+      {style:"currency",currency:currency().toUpperCase(),maximumFractionDigits:12});
+    parts.push("How often did the balance reach "+limit+"?");
+    for (const [bar,label,n] of [["planBefore","beforeHits",h.allHits],["planAfter","afterHits",h.remainingHits]]) {
+      $(bar).style.width=(100*n/h.samples)+"%";
+      $(label).textContent=n+" of "+h.samples;
+    }
+  } else if(plan.value===null)parts.push("No price available for this currency.");
+  else if(!Number.isFinite(minimum)||minimum<0)parts.push("Enter a valid minimum to compare.");
+  else parts.push("Weekly price comparison unavailable.");
+  $("planCount").textContent=parts.join(" ");
+  $("planPrice").replaceChildren();
+  if(currentMarket) $("planPrice").append("Priced "+when(currentMarket.stamp*1000)+" · ",priceSource());
+}
+$("tryKeep").onclick=()=>{
+  const cb=controls.get(exampleKey);
+  if(cb)cb.click();
+};
+$("resetPlan").onclick=()=>{
+  for(const cb of controls.values())cb.checked=false;
+  keep.clear();
+  displayPlan();
+  ($("tryKeep").hidden ? $("planChoices").querySelector("summary") : $("tryKeep")).focus();
+};
 function compare() {
+  displayPlan();
   const n=$("threshold").valueAsNumber;
   for (const [index, button] of choices.entries()) {
     button.setAttribute("aria-pressed",String(presets[currency()][index] === n));
@@ -191,7 +273,8 @@ function show(snapshot,label,id) {
   $("recorded").textContent=when(data.capturedAt)+" · "+(label==="Live wallet"?"Finalized mainnet read":"Saved snapshot");
   refreshed=new Map(); requestNumber++; $("reprice").disabled=false;$("priceStatus").textContent="";
   $("choose").open=false;activity("");groups();
-  showingExample=label==="Public example";render();
+  showingExample=label==="Public example";buildPlan();render();
+  if(location.hash==="#plan" && !$("plan").hidden)$("plan").scrollIntoView();
   if(location.hash==="#why-zero" && !$("why-zero").hidden)$("why-zero").scrollIntoView();
 }
 function error(id,msg){if(id===version)activity(msg+(data?" The previous report is still displayed.":""));}

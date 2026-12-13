@@ -442,3 +442,81 @@ test("the first screen reports the recorded wallet even before the sample reques
   assert.ok(note.includes(sol(report.total)+" SOL"));
   assert.ok(note.includes("before fees"));
 });
+
+import {ordinaryWallet,planDeposits,tokenLabel} from "./demo/core.mjs";
+test("the same six deposits meet 20,000 VND 15 times, five meet it zero times",()=>{
+  const report=inspect(example);
+  const jito=report.empty.find(row=>tokenLabel(row.mint)==="JitoSOL");
+  const plan=planDeposits(report,new Set([jito.key]),example,"vnd",20000);
+  assert.equal(plan.count,1);
+  assert.equal(plan.remaining,10196400n);
+  assert.equal(plan.reserved,2039280n);
+  assert.deepEqual(plan.history,{samples:169,allHits:15,remainingHits:0});
+  assert.equal(report.total,12235680n);
+});
+
+test("all 64 subsets in three currencies use the same dates and conserve gross lamports",()=>{
+  const report=inspect(example);
+  for(const [currency,minimum] of [["vnd",20000],["usd",.80],["eur",.70]]) {
+    const prices=example.market.charts[currency];
+    const hits=total=>prices.filter(([,price])=>price*Number(total)>=minimum*1e9).length;
+    for(let mask=0;mask<64;mask++) {
+      const chosen=report.empty.filter((row,i)=>mask&(1<<i));
+      const keep=new Set(chosen.map(row=>row.key));
+      const plan=planDeposits(report,keep,example,currency,minimum);
+      assert.equal(plan.count,chosen.length);
+      assert.equal(plan.remaining,2039280n*BigInt(6-chosen.length));
+      assert.equal(plan.reserved+plan.remaining,report.total);
+      assert.deepEqual(plan.history,{samples:prices.length,
+        allHits:hits(report.total),remainingHits:hits(plan.remaining)});
+    }
+  }
+});
+
+test("the account key, never its mint or the label, determines which balance is excluded",()=>{
+  const s=fixture();
+  const row=s.groups[0].rows[0],other=structuredClone(row);
+  other.pubkey=example.groups[0].rows.find(x=>x.pubkey!==row.pubkey).pubkey;
+  other.account.lamports+=1000;
+  s.groups[0].rows.push(other);
+  const report=inspect(s);
+  const subset=planDeposits(report,new Set([row.pubkey,other.account.data.parsed.info.mint]),s,"usd",1);
+  assert.equal(subset.count,1);
+  assert.equal(subset.remaining,BigInt(other.account.lamports));
+  assert.equal(subset.reserved,BigInt(row.account.lamports));
+});
+
+test("occupied, missing and unknown accounts cannot alter the preview",()=>{
+  const report=inspect(example);
+  const skip=report.rows.filter(x=>x.kind!=="empty").map(x=>x.key);
+  const plan=planDeposits(report,new Set([...skip,"unknown"]),example,"usd",.7);
+  assert.equal(plan.count,0);
+  assert.equal(plan.remaining,report.total);
+  assert.equal(plan.history.remainingHits,plan.history.allHits);
+  assert.equal(tokenLabel("unknown"),null);
+});
+
+test("no stale price or partial chart can create a comparison",()=>{
+  const s=structuredClone(example),r=inspect(s),keep=new Set([r.empty[0].key]);
+  const preview=limit=>planDeposits(r,keep,s,"usd",limit);
+  assert.equal(preview(NaN).history,null);
+  assert.equal(preview(-1).history,null);
+  s.market.charts.usd=[];
+  assert.equal(preview(.8).history,null);
+  assert(preview(.8).value>0);
+  s.market.spot.last_updated_at-=86400;
+  assert.equal(preview(.8).history,null);
+  assert.equal(preview(.8).value,null);
+  assert.equal(preview(.8).remaining,10196400n);
+});
+
+test("a derived program address is not a personal wallet even with an empty system account",async()=>{
+  const s=fixture(),row=s.groups[0].rows[0];
+  const pda=await associatedKey(s.owner,row.account.data.parsed.info.mint,PROGRAMS[0]);
+  assert(ordinaryWallet(s.owner,s.ownerRead.value));
+  assert.equal(ordinaryWallet(pda,s.ownerRead.value),false);
+  s.owner=row.account.data.parsed.info.owner=pda;
+  assert.equal(inspect(s).total,0n);
+  assert.equal(kind(s),"review");
+  assert.equal(ordinaryWallet("invalid",s.ownerRead.value),false);
+});
