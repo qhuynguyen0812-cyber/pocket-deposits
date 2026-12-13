@@ -14,16 +14,16 @@ Use the **saved example** without entering an address or calling a live service.
 
 ![At the same Solana slot only the empty JitoSOL account qualifies. A single base unit remains in the USDC account.](output/playwright/one-unit.png)
 
-### Check one token on your phone
+### Check two tokens on your phone
 
-Select **Try a live example** to look up JitoSOL, then choose **USDC** and select **Check deposit**. The public accounts can change. Check the finalized slot and Explorer link in each result. If the network is unavailable, the saved example still works. A price outage leaves the SOL amount visible.
+Choose **Try a live example**. One finalized Solana read checks the public wallet's standard JitoSOL and USDC accounts together. Each token balance links to its account on Explorer. Compare the exact quantities and see which deposits count. The example can change as the owner uses the wallet. The dated report below it stays separate.
 
-To check your own account, enter a public wallet address and select USDC, JitoSOL or **Another token…** for a mint address. This checks the standard associated account only. For additional accounts, run the full scan below.
+To try your own public address, open **Check a wallet for one or two tokens**. Keep both tokens, pick one, or use **Another token…** for a mint address. Change VND, USD or EUR to see the value before fees. A price outage leaves the SOL result visible. If the network is unavailable, the saved example still works. This check covers only the standard associated accounts you chose. Run the full scan below to discover additional accounts.
 
 <details>
 <summary>What leaves the browser during a live check?</summary>
 
-The browser derives both possible addresses locally using the [Associated Token Program's seed order](https://github.com/solana-program/associated-token-account/blob/main/interface/src/address.rs) and the [Solana PDA algorithm](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/pda/pda-derivation.mdx). After checking the mainnet genesis, it sends the wallet, mint and both candidates to PublicNode in [one finalized read](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getmultipleaccounts.mdx). The mint's program selects the relevant candidate. A missing account, an incomplete response and an empty account have different outcomes. Only an eligible balance triggers a SOL price request to CoinGecko. A failed price request leaves the SOL amount visible.
+The browser derives both possible addresses locally using the [Associated Token Program's seed order](https://github.com/solana-program/associated-token-account/blob/main/interface/src/address.rs) and the [Solana PDA algorithm](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/pda/pda-derivation.mdx). After checking the mainnet genesis, it sends the wallet and, for each token, the mint and both candidate addresses to PublicNode in [one finalized read](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getmultipleaccounts.mdx). The mint's program selects the relevant candidate. The two-token check reads seven addresses in the same slot. A missing account is shown separately. A truncated reply produces no total. Only accounts confirmed empty with suitable authority and layout enter the sum. Only an eligible balance triggers a SOL price request to CoinGecko. A failed price request leaves the SOL amount visible.
 
 </details>
 

@@ -197,17 +197,41 @@ export async function associatedKey(owner, mint, program) {
   throw Error("Could not derive address");
 }
 
-export async function checkDeposit(owner,mint,read) {
-  if (!address(owner)||!address(mint)||owner===mint) throw Error("address");
-  const keys=await Promise.all(PROGRAMS.map(p=>associatedKey(owner,mint,p)));
+// Read one wallet and up to two associated accounts at one finalized slot.
+// A missing token account is a valid outcome. A missing response is not.
+async function readDeposits(owner,mints,read) {
+  if (!address(owner)||mints.some(m=>!address(m)||m===owner)) throw Error("address");
+  const candidates=await Promise.all(mints.map(mint=>
+    Promise.all(PROGRAMS.map(p=>associatedKey(owner,mint,p)))));
   if (await read("getGenesisHash",[])!==GENESIS) throw Error("network");
-  const reply=await read("getMultipleAccounts",[[owner,mint,...keys],
-    {encoding:"jsonParsed",commitment:"finalized"}]);
+  const keys=[owner,...mints.flatMap((mint,index)=>[mint,...candidates[index]])];
+  const reply=await read("getMultipleAccounts",[keys,{encoding:"jsonParsed",commitment:"finalized"}]);
   const slot=reply?.context?.slot;
-  if (!Number.isSafeInteger(slot)||slot<1||!Array.isArray(reply.value)||reply.value.length!==4)
+  if (!Number.isSafeInteger(slot)||slot<1||!Array.isArray(reply.value)||reply.value.length!==keys.length)
     throw Error("incomplete");
-  const [wallet,asset,...accounts]=reply.value;
-  if (!ordinaryWallet(owner,wallet)) throw Error("wallet");
+  if (!ordinaryWallet(owner,reply.value[0])) throw Error("wallet");
+  const rows=mints.map((mint,index)=>{
+    const start=1+index*3;
+    const [asset,...accounts]=reply.value.slice(start,start+3);
+    return depositAt(owner,mint,candidates[index],asset,accounts,slot);
+  });
+  return {slot,rows};
+}
+
+export async function checkDeposit(owner,mint,read) {
+  return (await readDeposits(owner,[mint],read)).rows[0];
+}
+
+export async function compareDeposits(owner,read) {
+  const mints=[...knownMints.keys()];
+  const {slot,rows}=await readDeposits(owner,mints,read);
+  const total=rows.reduce((sum,row)=>row.kind==="empty"?sum+BigInt(row.lamports):sum,0n);
+  return {slot,total,rows:rows.map((row,i)=>({
+    ...row,mint:mints[i],name:knownMints.get(mints[i])[0]
+  }))};
+}
+
+function depositAt(owner,mint,keys,asset,accounts,slot) {
   const i=PROGRAMS.indexOf(asset?.owner);
   if (i<0||asset.executable!==false||asset.data?.parsed?.type!=="mint"||
       asset.data.parsed.info?.isInitialized!==true) throw Error("mint");

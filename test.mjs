@@ -360,3 +360,74 @@ test("the saved week has a measurable contrast in every supported currency", () 
     assert.equal(minimumReport(points,high).hits,count);
   }
 });
+
+import {compareDeposits} from "./demo/core.mjs";
+
+function sameSlotFixture(){
+  const s=structuredClone(example);
+  const records=depositExample(inspect(s).rows);
+  const wallet=s.ownerRead.value;
+  const values=[wallet];
+  const asset=()=>({owner:PROGRAMS[0],executable:false,data:{parsed:{type:"mint",info:{isInitialized:true}}}});
+  for(const r of records){
+    const account=s.groups[0].rows.find(row=>row.pubkey===r.key).account;
+    values.push(asset(),account,null);
+  }
+  let count=0;
+  const answer={context:{slot:s.groups[0].slot},value:values};
+  const read=async(method,args)=>{
+    count++;
+    if(method==="getGenesisHash")return GENESIS;
+    assert.equal(method,"getMultipleAccounts");
+    assert.equal(args[0].length,7);
+    assert.equal(new Set(args[0]).size,7);
+    assert.equal(args[0][0],s.owner);
+    assert.deepEqual(args[1],{encoding:"jsonParsed",commitment:"finalized"});
+    for(const [i,r] of records.entries()){
+      assert.equal(args[0][1+3*i],r.mint);
+      assert.equal(args[0][2+3*i],r.key);
+    }
+    return answer;
+  };
+  return {run:()=>compareDeposits(s.owner,read),values,count:()=>count,answer};
+}
+test("both mints share a finalized read and one base unit excludes USDC",async()=>{
+  const f=sameSlotFixture(), report=await f.run();
+  assert.equal(f.count(),2);
+  assert.deepEqual(report.rows.map(r=>[r.name,r.units,r.kind,r.slot]),[
+    ["JitoSOL","0","empty",report.slot],["USDC","1","occupied",report.slot]]);
+  assert.equal(report.total,2039280n);
+});
+test("missing standard accounts are separate from confirmed empty accounts",async()=>{
+  const f=sameSlotFixture();
+  f.values[5]=null;
+  assert.equal((await f.run()).rows[1].kind,"missing");
+  assert.equal((await f.run()).total,2039280n);
+  f.values[2]=null;
+  assert.equal((await f.run()).total,0n);
+});
+test("two empty accounts sum exactly and a different close authority removes one",async()=>{
+  const f=sameSlotFixture();
+  const usd=f.values[5].data.parsed.info;
+  usd.tokenAmount.amount="0";
+  assert.equal((await f.run()).total,4078560n);
+  usd.closeAuthority=SYSTEM;
+  const out=await f.run();
+  assert.equal(out.total,2039280n);assert.equal(out.rows[1].kind,"review");
+});
+test("a partial, mixed or stale-shaped reply never produces a partial sum",async()=>{
+  for(const edit of [v=>v.pop(),v=>v[5]=v[2],v=>v[4]=null,v=>v[5]=undefined,
+     v=>v[5].data.parsed.info.owner=SYSTEM,v=>v[4].data.parsed.info.isInitialized=false]){
+    const f=sameSlotFixture();edit(f.values);await assert.rejects(f.run());
+  }
+  const f=sameSlotFixture();f.answer.context.slot=0;await assert.rejects(f.run());
+});
+test("two-token lookup refuses wrong networks and invalid wallet input",async()=>{
+  let calls=0;
+  const read=async()=>{calls++;return "devnet";};
+  await assert.rejects(compareDeposits("never paste a phrase",read),/address/);
+  assert.equal(calls,0);
+  await assert.rejects(compareDeposits(example.owner,read),/network/);
+  assert.equal(calls,1);
+});
+

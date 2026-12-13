@@ -1,4 +1,4 @@
-import {tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs";
+import {compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=twomints4";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -385,8 +385,36 @@ function invalidatePair(){
 }
 $("pairForm").oninput=invalidatePair;
 $("assetChoice").onchange=invalidatePair;
+function displayComparison({rows,slot,total}){
+  const gross=rows.filter(row=>row.kind==="empty").length;
+  pairOut.replaceChildren(el("strong",gross
+    ? sol(total)+" SOL in "+gross+" empty "+(gross===1?"account":"accounts")
+    : "No confirmed empty accounts in this check"));
+  if(gross){
+    const value=pairPrice && marketValue(pairPrice,currency(),total);
+    pairOut.append(el("div",value
+      ? money(value.value)+" before fees · CoinGecko, "+when(value.stamp*1000)
+      : pairPrice?"No fresh price available for this currency.":"Checking the SOL price…"));
+  }
+  for(const row of rows){
+    const box=el("div","");
+    box.className="tokenCheck";
+    const quantity=tokenQuantity(row.mint,row.units);
+    const link=el("a",quantity||row.name);
+    link.href="https://explorer.solana.com/address/"+row.key;
+    link.target="_blank";link.rel="noreferrer";
+    link.setAttribute("aria-label",(quantity||row.name)+" · View associated address on Solana Explorer");
+    const note=row.kind==="empty"?"Included · "+sol(row.lamports)+" SOL":
+      row.kind==="missing"?"No standard account":
+      row.kind==="occupied"?"Excluded · still holds tokens":row.why;
+    box.append(link,el("span",note));
+    pairOut.append(box);
+  }
+  pairOut.append(el("small","Finalized slot "+slot+" · Only these two standard accounts were checked."));
+}
 function displayPair(){
   if(!pairRead)return;
+  if(pairRead.rows)return displayComparison(pairRead);
   const {key,kind,slot,why,lamports}=pairRead;
   const isEmpty=kind==="empty";
   const lead=isEmpty ? sol(lamports)+" SOL in one empty account" :
@@ -430,14 +458,15 @@ $("tryJito").onclick=()=>{
 };
 $("pairExample").onclick=()=>{
   $("pairWallet").value=exampleOwner;
-  $("assetChoice").selectedIndex=1;$("pairMint").value="";
+  $("assetChoice").value="both";$("pairMint").value="";
   invalidatePair();$("pairForm").requestSubmit();
 };
 $("pairForm").onsubmit=async e=>{
   e.preventDefault();invalidatePair();
   const id=pairVersion,owner=$("pairWallet").value.trim();
   const mint=$("assetChoice").value==="other"?$("pairMint").value.trim():$("assetChoice").value;
-  if(!address(owner)||!address(mint)||owner===mint){
+  const both=mint==="both" && $("assetChoice").value==="both";
+  if(!address(owner)||(!both && (!address(mint)||owner===mint))){
     if(!address(owner))$("pairWallet").value="";
     if(!address(mint))$("pairMint").value="";
     pairOut.textContent="Use a public wallet address and a different token mint address.";
@@ -445,12 +474,12 @@ $("pairForm").onsubmit=async e=>{
   }
   $("tryJito").disabled=true;
   $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=true);
-  pairOut.textContent="Checking one account on Solana mainnet…";
+  pairOut.textContent=both?"Checking two accounts at the same slot…":"Checking one account on Solana mainnet…";
   try{
-    const result=await checkDeposit(owner,mint,rpc);
+    const result=both?await compareDeposits(owner,rpc):await checkDeposit(owner,mint,rpc);
     if(id!==pairVersion)return;
     pairRead=result;displayPair();
-    if(result.kind==="empty"){
+    if(both?result.rows.some(row=>row.kind==="empty"):result.kind==="empty"){
       let price={};
       try {
         const spot=await solPrice();

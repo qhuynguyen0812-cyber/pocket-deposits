@@ -82,3 +82,8 @@ h1{ text-wrap:balance }
 #presets button:hover{background:#edf5e4}
 #presets button[aria-pressed=true]{background:#143c32;color:#fff;border-color:#143c32}
 #frequency:not(:empty){display:block;margin-top:6px;color:#254c3a;font-size:14px;font-weight:600}
+
+.tokenCheck{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px 18px;
+  padding:10px 0;border-top:1px solid #bfccb7;margin:10px 0;font-size:15px}
+#pairResult .tokenCheck a{margin:0;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#pairResult .tokenCheck+.tokenCheck{margin-top:-8px}
