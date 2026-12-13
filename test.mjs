@@ -349,3 +349,14 @@ test("live results expose raw units even if UI amount rounds to zero",async()=>{
   Object.assign(f.values[2].data.parsed.info.tokenAmount,{amount:"1",uiAmount:0,uiAmountString:"0.00"});
   const r=await f.run();assert.equal(r.kind,"occupied");assert.equal(r.units,"1");assert.equal(r.lamports,null);
 });
+
+test("the saved week has a measurable contrast in every supported currency", () => {
+  const {total} = inspect(example);
+  const cases = [["vnd",15000,20000,15],["usd",0.60,0.80,10],["eur",0.60,0.70,27]];
+  for (const [currency,low,high,count] of cases) {
+    const {points} = marketValue(example,currency,total);
+    assert.equal(points.length,169);
+    assert.equal(minimumReport(points,low).hits,169);
+    assert.equal(minimumReport(points,high).hits,count);
+  }
+});

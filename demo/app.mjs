@@ -55,8 +55,21 @@ function groups() {
   }
   if(!result.rows.length) host.append(el("p","This address has no accounts under either supported token program."));
 }
+// The two buttons change only the minimum. Counts always come from the displayed series.
+const presets = {vnd:[15000,20000], usd:[0.60,0.80], eur:[0.60,0.70]};
+const choices = [...document.querySelectorAll("#presets button")];
+for (const [index, button] of choices.entries()) {
+  button.onclick = () => {
+    $("threshold").value = presets[currency()][index];
+    compare();
+    draw();
+  };
+}
 function compare() {
   const n=$("threshold").valueAsNumber;
+  for (const [index, button] of choices.entries()) {
+    button.setAttribute("aria-pressed",String(presets[currency()][index] === n));
+  }
   $("frequency").textContent="";
   if(!Number.isFinite(n)||n<0){$("comparison").textContent="Enter a minimum of zero or more.";return;}
   thresholds[currency()]=n;
@@ -69,7 +82,7 @@ function compare() {
   const points=currentMarket.points;
   if(points.length){
     const above=minimumReport(points,n).hits;
-    $("frequency").textContent="At or above this minimum at "+above+" of "+points.length+" recorded prices in the week shown.";
+    $("frequency").textContent="Met your minimum at "+above+" of "+points.length+" recorded prices in the week shown.";
   }
 }
 function draw() {
@@ -135,6 +148,11 @@ function render() {
   currentMarket=marketValue(refreshed.get(currency())||data,currency(),result.total);
   $("amount").textContent=currentMarket?money(currentMarket.value):sol(result.total)+" SOL";
   $("under").textContent=currentMarket ? sol(result.total)+" SOL · priced "+when(currentMarket.stamp*1000) : "Fiat price unavailable for this snapshot";
+  if ($("sourceLink")) $("sourceLink").hidden=!currentMarket;
+  if ($("presets")) $("presets").hidden=!(showingExample && !refreshed.has(currency()) && currentMarket?.points.length && result.empty.length);
+  for (const [index, button] of choices.entries()) {
+    button.textContent=money(presets[currency()][index]);
+  }
   $("count").textContent=result.empty.length+" of "+result.rows.length+(result.rows.length===1?" account":" accounts");
   $("unit").textContent=currency().toUpperCase();$("threshold").value=thresholds[currency()];
   compare();draw();showVerifiedValue();
@@ -203,7 +221,9 @@ async function refreshPrices(){
       for(const code of Object.keys(thresholds)) if(!refreshed.has(code))refreshed.set(code,updated);
     }
     render();
-    $("priceStatus").textContent="Repriced the recorded SOL amount. Wallet slots are shown below.";
+    $("priceStatus").textContent=checked.points.length
+      ? "Updated the SOL price and chart. Wallet slots are unchanged."
+      : "Updated the SOL price. A full week of prices was unavailable. Try refreshing again later.";
   } catch {
     if(id===requestNumber)$("priceStatus").textContent="CoinGecko could not supply a fresh price. Showing the previous figures.";
   } finally {if(id===requestNumber)$("reprice").disabled=false;}
@@ -382,6 +402,7 @@ $("tryJito").onclick=()=>{
   // Never replace a visitor's own input with the public example.
   const entered=$("pairWallet").value.trim();
   if((entered && entered!==exampleOwner) || $("pairMint").value.trim()){
+    invalidatePair();
     pairOut.textContent="Your address is still in the form. Select Try public example to replace it with the public wallet.";
     $("pairExample").focus();
     return;

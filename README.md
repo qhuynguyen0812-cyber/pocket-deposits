@@ -1,28 +1,35 @@
 # Pocket Deposits
 
-See how much SOL sits in empty token accounts, in the currency you use. Choose a minimum amount worth your attention and see how often the recorded SOL would have cleared it during the week shown on the chart. A newcomer can try the documented public example without connecting a wallet.
+**[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Run a full scan locally](#find-accounts-for-a-wallet)
 
-**[Can 0.00 still mean tokens?](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero)** At finalized slot 480069613 two accounts each held 0.00203928 SOL. The JitoSOL balance was zero. The USDC balance was one base unit (0.000001 USDC). At two decimal places they look identical. Counting both would overstate the six deposits in this example by one sixth. The comparison comes from the [saved data](demo/sample.json) and works even if the live price service is unavailable.
-
-![At the same Solana slot only the empty JitoSOL account qualifies. A single base unit remains in the USDC account.](output/playwright/one-unit.png)
-
-**Try a live check in the browser.** [Open Pocket Deposits](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/), then select **Try a live example**. It checks a public account without asking for your own address. On 12 December UTC, the example wallet's standard JitoSOL account was empty with 0.00203928 SOL at slot 480704632. Switch to USDC and press **Check deposit**. That account still held tokens at slot 480704639. Results may change. The SOL amount is gross, before fees. This tool cannot sign, close an account or transfer funds.
+Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
 
 ## Try it
 
+Use the **saved example** without entering an address or calling a live service.
+
+1. Start in **VND**. Six of 41 accounts qualify, holding **0.01223568 SOL** in total before fees.
+2. In **Is it worth reviewing?**, switch between **15.000 ₫** and **20.000 ₫**. The same SOL met the lower minimum at **169 of 169** recorded prices and the higher one at **15 of 169**. The chart covers 4–11 December 2026 UTC. Each point is one observation. The result does not predict a future price.
+3. [Compare the two balances](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero). Both round to 0.00 and both held 0.00203928 SOL at finalized slot 480069613. Only the JitoSOL account was empty. The other still held 0.000001 USDC. Counting it would inflate the total by one sixth. [Inspect the saved data](demo/sample.json).
+
+![At the same Solana slot only the empty JitoSOL account qualifies. A single base unit remains in the USDC account.](output/playwright/one-unit.png)
+
 ### Check one token on your phone
 
-Paste a public wallet address and select USDC, JitoSOL or **Another token…** for a mint address. The live result has its own price timestamp and Explorer link. The report below it is a separate snapshot. A single lookup only checks the standard associated account for that wallet and mint. The same person may have additional accounts. Use a full scan below to discover those.
+Select **Try a live example** to look up JitoSOL, then choose **USDC** and select **Check deposit**. The public accounts can change. Check the finalized slot and Explorer link in each result. If the network is unavailable, the saved example still works. A price outage leaves the SOL amount visible.
+
+To check your own account, enter a public wallet address and select USDC, JitoSOL or **Another token…** for a mint address. This checks the standard associated account only. For additional accounts, run the full scan below.
+
+<details>
+<summary>What leaves the browser during a live check?</summary>
 
 The browser derives both possible addresses locally using the [Associated Token Program's seed order](https://github.com/solana-program/associated-token-account/blob/main/interface/src/address.rs) and the [Solana PDA algorithm](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/pda/pda-derivation.mdx). After checking the mainnet genesis, it sends the wallet, mint and both candidates to PublicNode in [one finalized read](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getmultipleaccounts.mdx). The mint's program selects the relevant candidate. A missing account, an incomplete response and an empty account have different outcomes. Only an eligible balance triggers a SOL price request to CoinGecko. A failed price request leaves the SOL amount visible.
 
-### Explore a recorded week
-
-[Open the public example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/). In VND, try a 20,000 đồng minimum. From 4 to 11 December 2026 (UTC), the deposit met the minimum at 15 of 169 recorded prices. Try 15,000 VND and all 169 qualify. The dashed line marks a minimum inside the chart range. The date below the chart identifies the sample week. The count measures observations, not time above the minimum or a forecast. Open **Empty accounts to review** and inspect a mint. **Recheck recorded accounts** reads the saved list again on mainnet. The static page also accepts saved files.
+</details>
 
 ### Find accounts for a wallet
 
-From the repository root run `node preview.mjs` with Node 22+ and open <http://127.0.0.1:8963>. No installation of packages, payment or signing step is required.
+From the repository root run `node preview.mjs` with Node 22+ and open <http://127.0.0.1:8963>. The [configuration example](.env.example) confirms that no keys or settings are needed. There are no packages to install.
 
 1. Select **Check the example wallet live** for a fresh scan of the public example, including addresses created after the sample was saved.
 2. To try a different wallet, select **Change wallet**, paste only a public address and press **Check**. The service sends the address to Solana mainnet. The browser requests prices separately from CoinGecko without including the address. A failed full scan leaves the previous report visible with an explanation.

@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=week2"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
-<main><div class="heading"><div><h1>Where did my SOL go?</h1><p>After you sell a token, its empty account can still hold SOL. Check one token live or explore the saved example. No wallet connection or transfer.</p></div>
+<main><div class="heading"><div><h1>Where did my SOL go?</h1><p>After you sell a token, its empty account can still hold SOL. Try the saved example below or check one token live. No wallet connection or transfer.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
 <div class="tryRow">
 <button id="tryJito" type="button" aria-controls="pair">Try a live example</button>
@@ -28,8 +28,12 @@
 <label class="file">Open a saved snapshot<input type="file" accept=".json,application/json" id="file"></label><button type="button" id="sample">Open saved example</button>
 </div></details></div><button id="liveExample" type="button" hidden>Check the example wallet live</button><div id="notice" role="status"></div></section>
 <div id="report" hidden>
-<div class="cards"><section class="balance"><h2>SOL in empty accounts</h2><div class="amount" id="amount"></div><div id="under"></div><div class="balancefoot"><span id="count"></span><a href="#accounts">See accounts</a></div></section>
-<section class="decision"><h2>Is it worth reviewing?</h2><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
+<div class="cards"><section class="balance"><h2>SOL in empty accounts</h2><div class="amount" id="amount"></div><div id="under"></div><a id="sourceLink" href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer" hidden>Data provided by CoinGecko</a><div class="balancefoot"><span id="count"></span><a href="#accounts">See accounts</a></div></section>
+<section class="decision"><h2>Is it worth reviewing?</h2><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><div id="presets" role="group" aria-label="Try a minimum for the saved week" hidden>
+  <span>Try</span>
+  <button type="button" aria-controls="threshold frequency chart"></button>
+  <button type="button" aria-controls="threshold frequency chart"></button>
+</div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
 <section id="why-zero" aria-labelledby="whyTitle" hidden>
   <div class="lessonHead"><h2 id="whyTitle">When 0.00 hides a balance</h2><small id="lessonSource"></small></div>
   <p>At two decimal places, both token balances look empty. Only one is.</p>
@@ -45,4 +49,4 @@
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=week2"></script></body></html>
