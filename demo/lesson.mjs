@@ -1,12 +1,9 @@
 import {depositExample,inspect,marketValue,compareQuote,tokenQuantity,sol} from './core.mjs?v=decimal1';
 
-// The short lesson names a particular wallet example and a specific week.
-// Never substitute a different file just because its balances look plausible.
-const digest="9535df3854bcd3575a8aed406b739d7a3c9ea04624755166787cacd5c6326c8d";
+import {savedExample} from "./snapshot.mjs";
+
 export async function example(bytes){
-  const hash=await crypto.subtle.digest("SHA-256",bytes);
-  if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")!==digest) throw Error("snapshot");
-  const data=JSON.parse(new TextDecoder().decode(bytes));
+  const data=await savedExample(bytes);
   const result=inspect(data);
   const pair=depositExample(result.rows);
   if(!pair || result.empty.length!==6 || result.rows.length!==41)throw Error("accounts");

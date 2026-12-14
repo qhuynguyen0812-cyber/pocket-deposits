@@ -1,4 +1,5 @@
 import {compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=decimal1";
+import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
 const hosted = document.querySelector('meta[name="wallet-service"]')?.content === "hosted";
@@ -57,7 +58,7 @@ function groups() {
       const use=el("button","Use for live lookup");use.type="button";use.onclick=()=>{
         singleId++;$("oneKey").value=row.key;$("oneKey").focus();$("oneResult").textContent="";
       };
-      detail.append(el("p","Mint: "+(row.mint||"unknown")),link,document.createTextNode(" · "),use);group.append(detail);
+      detail.append(el("p","Mint: "+(address(row.mint)?row.mint:"unknown")),link,document.createTextNode(" · "),use);group.append(detail);
     }
     host.append(group);
   }
@@ -185,7 +186,8 @@ function draw() {
   if(!points.length){$("range").textContent="Weekly range unavailable";$("chartdates").textContent="Refresh prices to request this currency’s chart.";return;}
   const minimum=$("threshold").valueAsNumber;
   const stats=result.empty.length ? minimumReport(points, minimum) : null;
-  const vals=points.map(p=>p[1]), lo=Math.min(...vals), hi=Math.max(...vals);
+  let lo=Infinity, hi=-Infinity;
+  for(const [,v] of points){lo=Math.min(lo,v);hi=Math.max(hi,v);}
   if(stats){
     $("minimumKey").hidden=false;
     $("minimumKey").classList.toggle("inside",stats.within);
@@ -255,7 +257,11 @@ function render() {
 }
 function show(snapshot,label,id) {
   if(id!==version)return;
-  const checked=inspect(snapshot); data=snapshot;result=checked;
+  // Validate the input before replacing the current report or its choices.
+  if(typeof snapshot?.capturedAt!=="string") throw Error("Missing capture date");
+  const checked=inspect(snapshot);
+  data=snapshot;
+  result=checked;
   $("retryExample").hidden=true;
   $("address").value="";
   $("oneKey").value="";$("oneResult").textContent="";singleId++;
@@ -273,7 +279,10 @@ function show(snapshot,label,id) {
     data.groups.map(g=>(g.program===PROGRAMS[0]?"SPL Token":"Token-2022")+" · "+g.rows.length+" at slot "+g.slot).join(". ")+".";
   $("recorded").textContent=when(data.capturedAt)+" · "+(label==="Live wallet"?"Finalized mainnet read":"Saved snapshot");
   refreshed=new Map(); requestNumber++; $("reprice").disabled=false;$("priceStatus").textContent="";
-  $("choose").open=false;activity("");groups();
+  $("choose").open=false;
+  activity(label==="Imported snapshot"
+    ? "Read from your file. Use Recheck recorded accounts to compare it with Solana." : "");
+  groups();
   showingExample=label==="Public example";buildPlan();render();
   if(location.hash==="#plan" && !$("plan").hidden)$("plan").scrollIntoView();
   if(location.hash==="#why-zero" && !$("why-zero").hidden)$("why-zero").scrollIntoView();
@@ -288,14 +297,15 @@ async function sample(){
   try {
     const r=await fetch("./sample.json",{signal:AbortSignal.timeout(8000)});
     if(!r.ok) throw Error();
-    const snapshot=await r.json();
+    const snapshot=await savedExample(await r.arrayBuffer());
     if(id!==version)return;
     show(snapshot,"Public example",id);
     if(fromRetry && location.hash!=="#why-zero") $("choose").querySelector("summary").focus({preventScroll:true});
   } catch {
     if(id!==version)return;
     retry.hidden=false;
-    error(id,"Could not open the example. Retry or open a saved JSON file.");
+    if(!data)$("sampleNote").hidden=true;
+    error(id,"Could not verify the saved example. Retry or open a saved JSON file.");
     if(fromRetry)retry.focus({preventScroll:true});
   }
 }
@@ -380,9 +390,20 @@ $("scan").onsubmit=e=>{e.preventDefault();scan($("address").value.trim());};
 $("liveExample").onclick=()=>scan("4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF");
 $("file").onchange=async e=>{
   const file=e.target.files[0];if(!file)return;const id=++version;
-  try{if(file.size>16000000)throw Error();show(JSON.parse(await file.text()),"Imported snapshot",id);}
-  catch{error(id,"Could not read this snapshot.");}
   e.target.value="";
+  try{
+    if(file.size>16_000_000) throw Error();
+    const bytes=await file.arrayBuffer();
+    if(id!==version)return;
+    show(importSnapshot(bytes),"Imported snapshot",id);
+  } catch(err){
+    if(id!==version)return;
+    $("choose").open=false;
+    error(id,err instanceof RepeatedField
+      ? "File skipped. A field appears twice, so the balance is unclear. Export a new snapshot."
+      : "File skipped. Choose a Pocket Deposits JSON file up to 16 MB.");
+    $("choose").querySelector("summary").focus({preventScroll:true});
+  }
 };
 new ResizeObserver(()=>{if(data)draw();}).observe($("chart").parentElement);
 let singleId=0;

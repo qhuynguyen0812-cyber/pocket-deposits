@@ -53,7 +53,13 @@ From the repository root run `node preview.mjs` with Node 22+ and open <http://1
 
 The server binds to loopback. Its only data endpoint accepts one public address, verifies the mainnet genesis and queries both programs at or after the wallet slot. The two program slots can differ. This version covers ordinary system wallets with up to 1,000 token accounts and up to 1.9 MB of RPC response data per read. A failed price request leaves the SOL amount visible. The service has no application database. Never paste a recovery phrase or key.
 
-For a portable snapshot use Python 3.10+ and `python capture.py PUBLIC_ADDRESS --out wallet.json`. Open that file in the static demo or use `python serve.py` at <http://127.0.0.1:8914>. Only share snapshots of addresses you want to disclose. For a Worker deployment, `node bundle-worker.mjs pocket-worker.mjs` writes a new ES module with the nine demo assets and the same read-only lookup. Public API limits can interrupt live reads.
+For a portable snapshot use Python 3.10+ and `python capture.py PUBLIC_ADDRESS --out wallet.json`. Open that file in the static demo or use `python serve.py` at <http://127.0.0.1:8914>. Only share snapshots of addresses you want to disclose. For a Worker deployment, `node bundle-worker.mjs pocket-worker.mjs` writes a new ES module with the ten demo assets and the same read-only lookup. Public API limits can interrupt live reads.
+
+### Check a file before trusting the total
+
+Open a saved JSON snapshot under **Open snapshot** (or **Change wallet** in the local preview). The file stays in your browser. Read the wallet address and time before using the estimate. **Recheck recorded accounts** asks PublicNode for current data at those addresses.
+
+If a file repeats a field, the app keeps the previous report and asks for a fresh export. An account with one token unit left could otherwise be counted as empty if a second amount says zero. The importer checks UTF-8 and repeated fields, including escaped spellings. It accepts JSON files up to 16 MB with at most 64 levels of nested objects and arrays. It cannot prove that a file is complete or authentic. Both views of the bundled example check its SHA-256 digest before displaying the interactive report.
 
 ## How CoinGecko API is used
 
@@ -75,7 +81,7 @@ The address comes from the [Solana Foundation RPC documentation](https://github.
 
 For a contrasting live example, paste `83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri` from the [Solana getBalance example](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getbalance.mdx). On 12 December the scan found one classic account at slot 480583660 and no Token-2022 accounts at slot 480583662. No deposit met the criteria. A complete read with zero qualifying accounts replaces the previous result. A failed or partial read keeps it.
 
-Run `node --test test.mjs lesson.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
+Run `node --test test.mjs lesson.test.mjs snapshot.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
 
 Built during the December 2026 Long Tail hackathon. AI assistance was used for research, implementation, testing and demo preparation.
 
