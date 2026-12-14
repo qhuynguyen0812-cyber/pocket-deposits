@@ -141,3 +141,21 @@ h1{ text-wrap:balance }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 #planPrice:not(:empty){display:block;margin-top:9px;font-size:13px}
 #planPrice a{display:inline-block;padding:3px 0}
+#costs{border-top:1px solid #dfe5d8}
+#costs summary{padding:12px 0}
+.costBox{background:#f0f3ef;padding:16px 18px;border-radius:12px;margin:2px 0 15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.costIntro{display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,32%);align-items:start;gap:12px 24px}
+.costEntry label,.costEntry input,.costBox small{display:block}
+.costEntry label{font-size:14px;font-weight:650}
+#costInput{width:100%;box-sizing:border-box;font:inherit;line-height:1.45;border:1px solid #678679;padding:10px 12px;border-radius:8px;background:#fff;color:#16382a;margin:4px 0}
+#costInput[aria-invalid=true]{border-color:#953900}
+#plan .costBox small{font-size:13px;line-height:1.45;margin:5px 0}
+#plan #costError{font-weight:600;color:#903700}
+#costTools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+#costTools button{padding:8px 12px;background:#fff;color:#164330}
+#costTools button:hover{background:#e1efdc}
+#costAnswer{padding:10px 14px;border-left:4px solid #37704a;background:#e0eedb;margin:12px 0}
+#costAnswer.below{border-color:#a45214;background:#fff0d9;color:#713207}
+#plan #costAnswer p,#plan #costLimit{margin:4px 0 0;color:inherit}
+#costs :focus-visible{outline:3px solid #1c7359;outline-offset:3px}
+@media(max-width:620px){.costIntro{grid-template-columns:minmax(0,1fr)}.costBox{padding:14px}#costTools button{flex:auto}}

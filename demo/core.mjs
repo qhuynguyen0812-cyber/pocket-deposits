@@ -185,6 +185,41 @@ export function planDeposits(report, keep, prices, currency, minimum) {
   };
 }
 
+// The wallet would quote the total cost in SOL. Accept an explicit decimal
+// string, never a Number or a rounded fiat display. An empty field means zero.
+export function costLamports(text) {
+  if (typeof text !== "string") return null;
+  const raw=text.trim();
+  if (!raw) return 0n;
+  if (!/^(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,9})?$/.test(raw)) return null;
+  const [whole, fraction=""]=raw.split(".");
+  const value=BigInt(whole+fraction.padEnd(9,"0"));
+  return value<=18446744073709551615n ? value : null;
+}
+
+// Smallest whole number of lamports reaching the fiat minimum at this rate.
+// Divide only after moving both operands to integers. No interpolation or
+// rounding to display currency. The result can exceed the entire balance.
+export function neededLamports(rate, minimum) {
+  if(!Number.isFinite(rate)||rate<=0||!Number.isFinite(minimum)||minimum<0) return null;
+  const [price,power]=decimalParts(rate);
+  const [target,scale]=decimalParts(minimum);
+  const shift=scale+9-power;
+  const top=target*10n**BigInt(Math.max(0,shift));
+  const bottom=price*10n**BigInt(Math.max(0,-shift));
+  return (top+bottom-1n)/bottom;
+}
+
+export function costPreview(balance, rate, minimum, text) {
+  if(typeof balance!=="bigint" || balance<0n) throw Error("Invalid deposit total");
+  const cost=costLamports(text);
+  const required=neededLamports(rate,minimum);
+  const limit=required===null || required>balance ? null : balance-required;
+  const left=cost===null || cost>balance ? null : balance-cost;
+  const meets=required===null || left===null ? null : left>=required;
+  return {cost,required,limit,left,meets};
+}
+
 export function tokenLabel(mint) {
   return knownMints.get(mint)?.[0] ?? null;
 }

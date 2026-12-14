@@ -568,3 +568,70 @@ test("a zero balance and scientific notation have well-defined comparisons",()=>
   assert.equal(compareQuote("125e+19",1.25e21),0);
   assert.equal(compareQuote("1250000000000000001e-7",125000000000),1);
 });
+
+import {costLamports, costPreview, neededLamports} from "./demo/core.mjs";
+test("total cost accepts whole lamports and refuses ambiguous or fractional amounts",()=>{
+  for(const [raw,n] of [["",0n],[" 0 ",0n],["0.000000001",1n],["1.1",1100000000n],
+                        ["18446744073.709551615",18446744073709551615n]]) {
+    assert.equal(costLamports(raw),n);
+    assert.equal(costLamports(sol(n)),n);
+  }
+  for(const text of ["18446744073.709551616","-1","1e-9","0.0000000001","1,000","1.","+0","00.2",".1",NaN,null,1])
+    assert.equal(costLamports(text),null);
+});
+test("two net amounts both display 15,000 VND but only one passes",()=>{
+  const rate=example.market.spot.vnd;
+  assert.equal(rate,1519076);
+  const plan=planDeposits(inspect(example),new Set([inspect(example).empty.find(r=>tokenLabel(r.mint)==="JitoSOL").key]),example,"vnd",15000);
+  const result=cost=>costPreview(plan.remaining,rate,15000,cost);
+  const a=result("0.000321976"),b=result("0.000321977");
+  assert.deepEqual(a,{cost:321976n,required:9874424n,limit:321976n,left:9874424n,meets:true});
+  assert.equal(b.meets,false);
+  assert.equal(a.left-b.left,1n);
+  for(const row of [a,b])assert.equal(Math.round(rate*Number(row.left)/1e9),15000);
+});
+test("no price or invalid minimum preserves the SOL result without inventing a verdict",()=>{
+  for(const [rate,min] of [[0,1],[undefined,1],[NaN,4],[2,NaN],[Infinity,1],[1,-1],[1,Infinity]]) {
+    assert.deepEqual(costPreview(200n,rate,min,"0.000000020"),
+      {cost:20n,required:null,limit:null,left:180n,meets:null});
+  }
+});
+test("costs over budget never produce negative proceeds or a positive verdict",()=>{
+  for(const cost of ["0.01","oops"]) {
+    const result=costPreview(200n,1,0,cost);
+    assert.equal(result.left,null);assert.equal(result.meets,null);
+  }
+  assert.equal(costPreview(200n,1,0,"0.0000002").meets,true);
+  assert.equal(costPreview(200n,1,1,"").limit,null);
+  assert.equal(costPreview(200n,1,1,"").meets,false);
+  assert.throws(()=>costPreview(-1n,10,0,""));
+});
+test("cost limit uses decimal arithmetic even for large and tiny prices",()=>{
+  assert.equal(neededLamports(1.5625e6,15000),9600000n);
+  assert.equal(neededLamports(5e-8,1e-12),20000n);
+  assert.equal(neededLamports(1e12,1e-9),1n);
+  assert.equal(neededLamports(2.5e-8,0),0n);
+  assert.equal(neededLamports(0.1,0.3),3000000000n);
+});
+test("cost ceilings agree with all 64 selections, three currencies and both example minimums",()=>{
+  const report=inspect(example);
+  for(const [code,mins] of [["vnd",[15000,20000]],["usd",[0.60,0.80]],["eur",[0.60,0.70]]]){
+    const rate=example.market.spot[code];
+    const cents=BigInt(Math.round(rate*100));
+    for(let mask=0;mask<64;mask++){
+      const keep=new Set(report.empty.filter((r,i)=>mask & (1<<i)).map(r=>r.key));
+      for(const min of mins) {
+        const {remaining}=planDeposits(report,keep,example,code,min);
+        const goal=BigInt(Math.round(min*100))*1000000000n;
+        const run=n=>costPreview(remaining,rate,min,sol(n));
+        const {limit,meets}=run(0n);
+        assert.equal(meets,remaining*cents>=goal);
+        if(!meets){assert.equal(limit,null);continue;}
+        assert.equal(run(limit).meets,true);
+        assert.ok((remaining-limit)*cents>=goal);
+        assert.ok((remaining-limit-1n)*cents<goal);
+        if(limit<remaining)assert.equal(run(limit+1n).meets,false);
+      }
+    }
+  }
+});

@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<link rel="modulepreload" href="core.mjs?v=decimal1">
+<link rel="modulepreload" href="core.mjs?v=cost1">
 <link rel="preload" href="sample.json" as="fetch" crossorigin="anonymous">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=learn2"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=cost1"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Selling a token can leave SOL in the account that held it. Check without connecting a wallet or moving funds.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
@@ -38,7 +38,7 @@
 </div></details></div><button id="liveExample" type="button" hidden>Check the example wallet live</button><div id="notice" role="status"></div><button id="retryExample" type="button" hidden>Retry saved example</button></section>
 <div id="report" hidden>
 <div class="cards"><section class="balance"><h2>SOL in empty accounts</h2><div class="amount" id="amount"></div><div id="under"></div><a id="sourceLink" href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer" hidden>Data provided by CoinGecko</a><div class="balancefoot"><span id="count"></span><a href="#accounts">See accounts</a></div></section>
-<section class="decision"><h2>Is it worth reviewing?</h2><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><div id="presets" role="group" aria-label="Try a minimum for the saved week" hidden>
+<section class="decision"><h2>Is it worth reviewing?</h2><small id="grossLabel" hidden>All empty accounts, before costs</small><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><div id="presets" role="group" aria-label="Try a minimum for the saved week" hidden>
   <span>Try</span>
   <button type="button" aria-controls="threshold frequency chart"></button>
   <button type="button" aria-controls="threshold frequency chart"></button>
@@ -50,7 +50,7 @@
     <button type="button" id="tryKeep" aria-controls="planOutput planList" hidden>Set aside JitoSOL</button>
   </div>
   <div id="planOutput" role="status" aria-live="polite" aria-atomic="true" hidden>
-    <strong id="planAmount"></strong><p id="planCount"></p>
+    <strong id="planAmount"></strong><div id="planSpot"></div><p id="planCount"></p>
     <div id="planHistory" hidden>
       <div><span>All empty accounts</span><span class="rail"><span id="planBefore"></span></span><b id="beforeHits"></b></div>
       <div><span>After setting aside</span><span class="rail"><span id="planAfter"></span></span><b id="afterHits"></b></div>
@@ -61,6 +61,29 @@
     <p>Each choice applies to one account. Check its address on Explorer if you are unsure.</p>
     <fieldset id="planList"><legend>Exclude from this estimate</legend></fieldset>
   </details>
+  <details id="costs">
+    <summary>Would costs change the answer?</summary>
+    <div class="costBox">
+      <div class="costIntro">
+        <div><strong id="costScope"></strong><p id="costLimit"></p></div>
+        <div class="costEntry"><label for="costInput">Total cost in SOL</label>
+          <input id="costInput" type="text" inputmode="decimal" placeholder="0" maxlength="25" autocomplete="off" spellcheck="false" aria-describedby="costHelp costError">
+          <small id="costHelp">Use a decimal point. Blank means zero.</small>
+        </div>
+      </div>
+      <div id="costTools" hidden>
+        <button type="button" id="atLimit">Try the limit</button>
+        <button type="button" id="overLimit">Try limit + 1 unit</button>
+      </div>
+      <small id="costUnit" hidden>One unit is 0.000000001 SOL, the smallest amount.</small>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <p id="costError" hidden></p>
+        <div id="costAnswer" hidden><strong id="costVerdict"></strong><p id="costDetail"></p></div>
+      </div>
+      <small id="costPrice"></small>
+      <small>Use a total for all accounts being reviewed. No fee is quoted or charged. The weekly chart always uses the full balance before costs.</small>
+    </div>
+  </details>
   <div class="planBottom"><small>Preview only. Your wallet and the original report stay unchanged.</small>
     <button type="button" id="resetPlan" hidden>Clear choices</button></div>
 </section>
@@ -70,7 +93,7 @@
   <div id="contrast"></div>
   <p id="difference"></p><small id="differenceSource"></small>
 </section>
-<section class="trend"><div class="trendhead"><div><h2>Seven days of prices</h2><p>The balance stays fixed. Only the SOL price changes.</p></div><b id="range"></b></div><div id="minimumKey" hidden><span id="minimumText"></span><span id="lastHit"></span></div><canvas id="chart" aria-describedby="chartdates minimumKey frequency" aria-label="Seven-day price history of SOL held in the selected empty accounts" role="img"></canvas><div class="chartfoot"><span id="chartdates"></span><a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">Data provided by CoinGecko</a></div></section>
+<section class="trend"><div class="trendhead"><div><h2>Seven days of prices</h2><p>All empty accounts before costs, including deposits you set aside. Only the SOL price changes.</p></div><b id="range"></b></div><div id="minimumKey" hidden><span id="minimumText"></span><span id="lastHit"></span></div><canvas id="chart" aria-describedby="chartdates minimumKey frequency" aria-label="Seven-day price history of SOL in all empty accounts before costs" role="img"></canvas><div class="chartfoot"><span id="chartdates"></span><a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">Data provided by CoinGecko</a></div></section>
 <div class="refreshbar"><button type="button" id="reprice">Refresh CoinGecko prices</button><span id="priceStatus" role="status"></span></div>
 <section id="accounts"><h2>Which accounts are included?</h2><p>Each token account has a separate address. Open a row to check its mint and the reason it appears here.</p>
 <div id="verifyGroup" hidden><button type="button" id="verifyRecorded">Recheck recorded accounts</button>
@@ -79,4 +102,4 @@
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs?v=files2"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=cost1"></script></body></html>

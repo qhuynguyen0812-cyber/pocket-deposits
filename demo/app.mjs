@@ -1,4 +1,4 @@
-import {compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=decimal1";
+import {costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=cost1";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -80,6 +80,8 @@ const controls=new Map();
 let exampleKey=null;
 function buildPlan() {
   keep.clear();
+  $("costInput").value="";
+  $("costs").open=false;
   controls.clear();
   exampleKey=null;
   $("planChoices").open=false;
@@ -113,17 +115,74 @@ function buildPlan() {
   }
   $("tryKeep").hidden=!exampleKey;
 }
+let costBalance=0n;
+function showCosts(){
+  const input=$("costInput"), rate=currentMarket?.rate;
+  const minimum=$("threshold").valueAsNumber;
+  const {cost,required,limit,left,meets}=costPreview(costBalance,rate,minimum,input.value);
+  const eligible=result.empty.length-keep.size;
+  const hasLimit=eligible>0 && limit!==null && limit<=18446744073709551615n;
+  $("costScope").textContent=sol(costBalance)+" SOL across "+eligible+(eligible===1?" account":" accounts")+" before costs";
+  $("costTools").hidden=$("costUnit").hidden=!hasLimit;
+  $("costInput").disabled=!eligible;
+  $("overLimit").hidden=!hasLimit || limit===18446744073709551615n;
+  $("atLimit").onclick=()=>tryCost(limit);
+  $("overLimit").onclick=()=>tryCost(limit===null ? null : limit+1n);
+  function tryCost(value){
+    if(!hasLimit || value===null)return;
+    input.value=sol(value);
+    showCosts();
+  }
+  $("costLimit").textContent=!eligible ? "Include an account to try costs." :
+    !currentMarket ? "No price for this currency. You can still check the SOL left." :
+    required===null ? "Enter a valid minimum above to compare." :
+    limit===null ? "Below your minimum even with zero cost." :
+    "Largest total cost that still meets your minimum: "+sol(limit)+" SOL.";
+  $("costPrice").replaceChildren();
+  if(currentMarket && eligible)$("costPrice").append("Priced "+when(currentMarket.stamp*1000)+" · ",priceSource());
+  const bad=eligible && left===null;
+  input.setAttribute("aria-invalid",String(Boolean(bad)));
+  $("costError").hidden=!bad;
+  $("costError").textContent=!bad?"":cost===null ?
+    "Enter SOL as a nonnegative number with a decimal point and up to nine decimal places." :
+    "That cost exceeds the deposits by "+sol(cost-costBalance)+" SOL.";
+  $("costAnswer").hidden=!eligible || left===null;
+  $("costVerdict").textContent="";
+  $("costDetail").textContent="";
+  if(!eligible || left===null)return;
+  $("costAnswer").classList.toggle("below",meets===false);
+  $("costVerdict").textContent=meets===null ? "SOL left after costs" :
+    meets ? "Meets your minimum after costs" : "Below your minimum after costs";
+  const fiat=currentMarket ? " (about "+money(Number(left)*rate/1e9)+")":"";
+  let gap=required!==null && left<required ? " Short by "+sol(required-left)+" SOL." : "";
+  if(meets!==null && money(Number(left)*rate/1e9)===money(minimum)){
+    gap+=" The display rounds. The check uses every unit of SOL.";
+  }
+  $("costDetail").textContent=sol(left)+" SOL left"+fiat+"."+gap;
+}
+$("costInput").oninput=showCosts;
 function displayPlan() {
   const active=keep.size>0;
+  $("planSpot").textContent="";
+  $("grossLabel").hidden=!active && !$("costs").open;
+  costBalance=result.total;
   $("resetPlan").hidden=$("planOutput").hidden=!active;
   $("tryKeep").textContent=keep.has(exampleKey)?"Include JitoSOL again":"Set aside JitoSOL";
   if(!active) {
     for(const id of ["planAmount","planCount","planPrice","beforeHits","afterHits"])
       $(id).replaceChildren();
+    showCosts();
     return;
   }
   const minimum=$("threshold").valueAsNumber;
   const plan=planDeposits(result,keep,refreshed.get(currency())||data,currency(),minimum);
+  costBalance=plan.remaining;
+  showCosts();
+  const before=costPreview(costBalance,currentMarket?.rate,minimum,"");
+  if(plan.count<result.empty.length && before.meets!==null){
+    $("planSpot").textContent=before.meets ? "Still meets your minimum at this price." :
+      "Below your minimum at this price.";
+  }
   const amount=sol(plan.remaining)+" SOL"+(plan.value===null?"":" (about "+money(plan.value)+")");
   const left=result.empty.length-plan.count;
   $("planAmount").textContent=amount+" left to review before fees";
@@ -145,6 +204,7 @@ function displayPlan() {
   $("planPrice").replaceChildren();
   if(currentMarket) $("planPrice").append("Priced "+when(currentMarket.stamp*1000)+" · ",priceSource());
 }
+$("costs").ontoggle=()=>{$("grossLabel").hidden=!keep.size && !$("costs").open;};
 $("tryKeep").onclick=()=>{
   const cb=controls.get(exampleKey);
   if(cb)cb.click();
@@ -152,6 +212,7 @@ $("tryKeep").onclick=()=>{
 $("resetPlan").onclick=()=>{
   for(const cb of controls.values())cb.checked=false;
   keep.clear();
+  $("costInput").value="";
   displayPlan();
   ($("tryKeep").hidden ? $("planChoices").querySelector("summary") : $("tryKeep")).focus();
 };
@@ -259,6 +320,7 @@ function show(snapshot,label,id) {
   if(id!==version)return;
   // Validate the input before replacing the current report or its choices.
   if(typeof snapshot?.capturedAt!=="string") throw Error("Missing capture date");
+  const firstReport=!data;
   const checked=inspect(snapshot);
   data=snapshot;
   result=checked;
@@ -284,6 +346,10 @@ function show(snapshot,label,id) {
     ? "Read from your file. Use Recheck recorded accounts to compare it with Solana." : "");
   groups();
   showingExample=label==="Public example";buildPlan();render();
+  if(firstReport && location.hash==="#costs" && !$("plan").hidden){
+    $("costs").open=true;
+    $("plan").scrollIntoView();
+  }
   if(location.hash==="#plan" && !$("plan").hidden)$("plan").scrollIntoView();
   if(location.hash==="#why-zero" && !$("why-zero").hidden)$("why-zero").scrollIntoView();
 }

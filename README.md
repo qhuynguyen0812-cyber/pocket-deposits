@@ -22,6 +22,16 @@ Use the **saved example** without entering an address or calling a live service.
 
 ![At the same Solana slot only the empty JitoSOL account qualifies. A single base unit remains in the USDC account.](output/playwright/one-unit.png)
 
+### Would costs change the answer?
+
+[Try the cost preview](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#costs). The largest cost that keeps you at or above your minimum depends on the SOL you are willing to include. No wallet, network fee or live quote is involved in the calculation.
+
+1. Choose **15,000 VND** as the minimum and **Set aside JitoSOL**. The other five accounts hold **0.0101964 SOL**.
+2. Open **Would costs change the answer?** and choose **Try the limit**. At the saved [CoinGecko](https://www.coingecko.com/en/coins/solana) price of 1,519,076 VND per SOL, subtracting **0.000321976 SOL** leaves 15,000.000512224 VND.
+3. Choose **Try limit + 1 unit**. Now only 14,999.998993148 VND remains. Both display as 15,000 VND. Only the first reaches the minimum.
+
+The field is a hypothetical total across the included accounts. It starts at zero. The page rounds the required deposit **up** to a whole lamport before subtracting it from the available amount. A missing price leaves only the SOL calculation. Changing the input affects this preview alone. The weekly graph and wallet balances stay unchanged.
+
 ### What if I plan to use JitoSOL again?
 
 [Try setting one deposit aside](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#plan). With **20,000 VND** selected, choose **Set aside JitoSOL**. That leaves **0.0101964 SOL** across five accounts. The remaining deposits reached the minimum at **0 of 169** prices, compared with **15 of 169** for all six. Both counts use the same recorded week from [CoinGecko](https://www.coingecko.com/en/coins/solana).
