@@ -1,0 +1,60 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f7f6f0;color:#173a31;font:17px/1.55 "Segoe UI",Arial,sans-serif}
+main,header{width:min(660px,100% - 40px);margin:auto}
+header,nav,.dates,.wordmark,.set{display:flex;align-items:center}
+header,.dates{justify-content:space-between}
+header{min-height:75px;border-bottom:1px solid #ced7c9}
+a{color:inherit;text-underline-offset:4px}
+.wordmark{font-weight:750;text-decoration:none;gap:9px;letter-spacing:-.5px}
+i{display:inline-block;background:#edaf41;border:2px solid #17372e;border-radius:3px 3px 13px 13px;transform:rotate(-7deg);width:22px;height:22px}
+nav{font-size:14px;font-weight:700;gap:2px}
+nav a{min-width:42px;text-align:center;padding:10px 6px;text-decoration:none;border-radius:12px}
+nav a[aria-current]{background:#dfe9da}
+.kicker,#opening{margin-top:32px;color:#416752;font-size:14px;font-weight:650}
+h1{font:normal clamp(37px,6vw,55px)/1.13 Georgia,serif;letter-spacing:-.04em;margin:12px 0 18px}
+h2{font-size:1.26rem;line-height:1.33;margin:0}
+p{margin:12px 0 20px}
+.sheet,.result{background:white;border:1px solid #ced7c9;border-radius:20px;padding:clamp(16px,4vw,28px)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0 14px}
+.pair div{padding:15px;background:#f1f4ec;border-radius:12px;min-width:0}
+.pair strong,small{font-size:14px;color:#426153}
+.pair span,small{display:block;font-variant-numeric:tabular-nums}
+.pair span{font-size:clamp(19px,4vw,29px);font-weight:700;letter-spacing:-.02em}
+.pair small{font-weight:600}
+.pair small:empty{display:none}
+#rightWhy{color:#8b3c0c}
+button,.next{border:none;color:#fff;background:#174636;border-radius:12px;font:inherit;font-weight:650;cursor:pointer;padding:13px 16px;text-align:center;text-decoration:none;display:block;width:100%}
+button[aria-expanded=true]{background:#eef3ec;color:#173a31}
+#answer p{margin:18px 0 10px}
+#week{margin-top:30px;scroll-margin:12px}
+fieldset{border:0;padding:0;margin:0;display:flex;gap:8px}
+legend{font-weight:650;margin-bottom:6px}
+fieldset label{position:relative;flex:1}
+fieldset span{display:block;color:#173a31;background:white;border:1px solid #a9bbb0;border-radius:12px;text-align:center;padding:11px 5px;font-weight:650}
+fieldset input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+fieldset input:checked+span{border-color:#174636;background:#174636;color:white}
+.set{gap:10px;cursor:pointer;margin:7px 0 12px;padding:10px 0}
+#keep{flex:none;accent-color:#174636;width:22px;height:22px;margin:0}
+a:focus-visible,button:focus-visible,input:focus-visible,fieldset input:focus-visible+span{outline:3px solid #a4570c;outline-offset:3px}
+.result{background:#143d30;color:#fffdf2}
+.result strong{display:block;font:normal clamp(30px,5vw,45px)/1.15 Georgia,serif;margin:10px 0 12px;color:#ffcd78}
+.result small{color:#cedfd2;font-size:14px}
+#dots{display:grid;gap:6px;margin-top:16px;font-size:14px;font-variant-numeric:tabular-nums}
+#dots div{display:grid;grid-template-columns:48px 1fr 43px;align-items:center;gap:6px}
+#dots span:nth-child(2){display:grid;grid-template-columns:repeat(24,1fr);gap:clamp(1px,.6vw,5px)}
+#dots span:last-child{text-align:right}
+#dots b{display:block;aspect-ratio:1;border-radius:50%;border:1px solid #9bbcaf}
+#dots b[data-hit]{border-color:#ffcd78}
+#dots b[data-hit]{background:#ffcd78}
+.pair span{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+.result p{margin-bottom:6px;font-size:16px}
+#boundary{font-size:15px}
+footer{padding:24px 0 44px;color:#416152;font-size:14px}
+@media(max-width:470px){body{font-size:16px}header,main{width:calc(100% - 28px)}.pair div{padding:11px}.pair{gap:7px}#dots{gap:3px}nav a{min-width:37px}}
+@media(max-width:360px){.pair{grid-template-columns:1fr}.wordmark{font-size:15px}}
+html:lang(vi) h1,html:lang(vi) .result strong{font-family:"Segoe UI",Arial,sans-serif;font-weight:650;line-height:1.18;letter-spacing:-.024em;text-wrap:balance}
+html:lang(vi) h1{font-size:clamp(32px,5.6vw,48px)}
+html:lang(vi) .result strong{font-size:clamp(25px,4.4vw,36px)}
+@media(prefers-contrast:more){#dots b{border-color:white}#dots b[data-hit]{background:white}}
+@media(forced-colors:active){#dots b[data-hit]{background:CanvasText;forced-color-adjust:none}fieldset input:checked+span{outline:2px solid Highlight;outline-offset:-4px}}

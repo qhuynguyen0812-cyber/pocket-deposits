@@ -1,4 +1,4 @@
-// Serve the same five assets and wallet reader as the Worker without extra packages.
+// Serve the same assets and wallet reader as the Worker without extra packages.
 import {createServer} from "node:http";
 import {source} from "./bundle-worker.mjs";
 const {default:worker}=await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));

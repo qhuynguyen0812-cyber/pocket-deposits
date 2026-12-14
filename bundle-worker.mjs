@@ -6,7 +6,9 @@ const read = path => readFileSync(new URL(path, import.meta.url),"utf8");
 const assets = {};
 for (const [file,type] of Object.entries({
   "index.html":"text/html", "style.css":"text/css", "app.mjs":"text/javascript",
-  "core.mjs":"text/javascript", "sample.json":"application/json"
+  "core.mjs":"text/javascript", "sample.json":"application/json",
+  "start.html":"text/html", "start.css":"text/css",
+  "start.mjs":"text/javascript", "lesson.mjs":"text/javascript"
 })) {
   let content = read("./demo/"+file);
   if (file==="index.html") content=content.replace("<head>",'<head><meta name="wallet-service" content="hosted">');

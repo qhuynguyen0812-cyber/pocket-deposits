@@ -93,6 +93,8 @@ h1{ text-wrap:balance }
   gap:8px 28px;background:#fff9e9;border-left:4px solid #d39021;
   padding:12px 16px;margin:0 0 16px;border-radius:0 10px 10px 0
 }
+.introLinks{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px;font-size:15px;font-weight:650;margin-top:4px}
+.introLinks a{padding:6px 0;text-underline-offset:4px}
 #sampleLabel{font-size:13px;font-weight:650;color:#72500e}
 #sampleNote p{margin:3px 0 0}
 #exampleJump{flex:none;max-width:20ch;font-size:14px;font-weight:650;text-underline-offset:3px}

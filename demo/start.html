@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Two zero balances · Pocket Deposits</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="start.css">
+</head>
+<body>
+<header>
+  <a class="wordmark" href="./"><i aria-hidden="true"></i>Pocket Deposits</a>
+  <nav aria-label="Language"><a lang="en" href="./start.html" id="en">EN</a><a lang="vi" href="./start.html?lang=vi" id="vi">VI</a></nav>
+</header>
+<main>
+  <div id="opening" role="status">Loading saved example…</div>
+  <noscript>This lesson needs JavaScript. Bật JavaScript để xem ví dụ.</noscript>
+  <article hidden>
+    <div class="kicker" id="stamp"></div>
+    <h1 id="title"></h1>
+    <p id="intro"></p>
+    <section class="sheet" aria-labelledby="pick">
+      <h2 id="pick"></h2>
+      <div class="pair">
+        <div><strong>JitoSOL</strong><span id="left"></span><small id="leftWhy"></small></div>
+        <div><strong>USDC</strong><span id="right"></span><small id="rightWhy"></small></div>
+      </div>
+      <button id="reveal" type="button" aria-expanded="false" aria-controls="answer week"></button>
+      <div id="answer" aria-live="polite" hidden>
+        <p id="lesson"></p>
+        <small id="proof"></small>
+      </div>
+    </section>
+    <section id="week" hidden aria-labelledby="countTitle">
+      <h2 id="countTitle" tabindex="-1"></h2>
+      <p id="explain"></p>
+      <fieldset>
+        <legend id="legend"></legend>
+        <label><input name="limit" type="radio" value="15000"><span id="low"></span></label>
+        <label><input name="limit" type="radio" value="20000" checked><span id="high"></span></label>
+      </fieldset>
+      <label class="set"><input type="checkbox" id="keep"><span id="setText"></span></label>
+      <div class="result">
+        <div aria-live="polite" aria-atomic="true">
+        <div id="summary"></div>
+        <strong id="count"></strong>
+        <div id="compare"></div>
+        <p id="range"></p>
+        </div>
+        <small id="meaning"></small>
+        <div id="dots"></div>
+      </div>
+      <p id="boundary"></p>
+      <a id="next" class="next" href="./#plan"></a>
+    </section>
+    <footer><a id="source" href="./sample.json"></a> · <a href="https://www.coingecko.com/en/coins/solana" rel="noreferrer">Data provided by CoinGecko</a></footer>
+  </article>
+</main>
+<script type="module" src="start.mjs"></script>
+</body></html>

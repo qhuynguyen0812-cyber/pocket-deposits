@@ -4,6 +4,14 @@
 
 Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
 
+## New here?
+
+[Walk through a saved wallet in English](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/start.html) or [xem hướng dẫn tiếng Việt](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/start.html?lang=vi). Both versions work without a wallet or an API key. After running the local preview, open [/start.html](http://127.0.0.1:8963/start.html).
+
+Reveal the exact balances, then set the JitoSOL deposit aside. At the lower minimum, the count falls from **169 to 156**. At the higher minimum it falls from **15 to 0**. Each dot represents a recorded CoinGecko price. The final two observations are only 32 minutes and 40 seconds apart. Each observation has equal weight.
+
+The walkthrough added on 14 December checks the SHA-256 digest of the public sample before it names the two accounts. If the file changes, the walkthrough stops. To review another wallet, use the full demo.
+
 ## Try it
 
 Use the **saved example** without entering an address or calling a live service. The opening note shows the recorded result while the full example loads. Choose **Why skip an account showing 0.00?** to see the exact balances. Opening your own snapshot hides the example note.
@@ -45,7 +53,7 @@ From the repository root run `node preview.mjs` with Node 22+ and open <http://1
 
 The server binds to loopback. Its only data endpoint accepts one public address, verifies the mainnet genesis and queries both programs at or after the wallet slot. The two program slots can differ. This version covers ordinary system wallets with up to 1,000 token accounts and up to 1.9 MB of RPC response data per read. A failed price request leaves the SOL amount visible. The service has no application database. Never paste a recovery phrase or key.
 
-For a portable snapshot use Python 3.10+ and `python capture.py PUBLIC_ADDRESS --out wallet.json`. Open that file in the static demo or use `python serve.py` at <http://127.0.0.1:8914>. Only share snapshots of addresses you want to disclose. For a Worker deployment, `node bundle-worker.mjs pocket-worker.mjs` writes a new ES module with the five demo assets and the same read-only lookup. Public API limits can interrupt live reads.
+For a portable snapshot use Python 3.10+ and `python capture.py PUBLIC_ADDRESS --out wallet.json`. Open that file in the static demo or use `python serve.py` at <http://127.0.0.1:8914>. Only share snapshots of addresses you want to disclose. For a Worker deployment, `node bundle-worker.mjs pocket-worker.mjs` writes a new ES module with the nine demo assets and the same read-only lookup. Public API limits can interrupt live reads.
 
 ## How CoinGecko API is used
 
@@ -67,7 +75,7 @@ The address comes from the [Solana Foundation RPC documentation](https://github.
 
 For a contrasting live example, paste `83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri` from the [Solana getBalance example](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getbalance.mdx). On 12 December the scan found one classic account at slot 480583660 and no Token-2022 accounts at slot 480583662. No deposit met the criteria. A complete read with zero qualifying accounts replaces the previous result. A failed or partial read keeps it.
 
-Run `node --test test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
+Run `node --test test.mjs lesson.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
 
 Built during the December 2026 Long Tail hackathon. AI assistance was used for research, implementation, testing and demo preparation.
 
