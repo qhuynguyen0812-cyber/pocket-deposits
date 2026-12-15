@@ -507,3 +507,46 @@ export function depositCount(balances, rate, minimum) {
   }
   return {count:total>=required?count:null, covered:total, smaller:total>=required?smaller:null, required};
 }
+
+// At each observed price, how few of the same deposits would reach the minimum?
+// For a given count, no subset can exceed the sum of the largest deposits.
+// Retain both sides of every change, even when a rounded label looks unchanged.
+export function weeklyCounts(balances, snapshot, currency, minimum) {
+  if (!Array.isArray(balances) || !balances.length ||
+      balances.some(n=>!Number.isSafeInteger(n) || n<0) ||
+      !Number.isFinite(minimum) || minimum<=0 || !snapshot) return null;
+  // Reuse the chart's coverage checks. One SOL gives the original unit prices.
+  const prices=marketValue(snapshot,currency,1000000000n)?.points;
+  if (!prices?.length) return null;
+  const prefix=[0n];
+  for (const value of balances.slice().sort((a,b)=>b-a))
+    prefix.push(prefix.at(-1)+BigInt(value));
+  const frequencies=new Map(), changes=[];
+  let last;
+  for (const [time,rate] of prices) {
+    const required=neededLamports(rate,minimum);
+    if (required===null) return null;
+    let lo=1,hi=prefix.length;
+    while(lo<hi) {
+      const mid=Math.floor((lo+hi)/2);
+      if(prefix[mid]<required) lo=mid+1;
+      else hi=mid;
+    }
+    const count=lo===prefix.length ? null : lo;
+    frequencies.set(count,(frequencies.get(count)??0)+1);
+    const current={time,rate,count};
+    if(last && count!==last.count) {
+      // Hold the smaller feasible set constant to isolate the price effect.
+      const size=Math.min(count??Infinity,last.count??Infinity);
+      const amount=prefix[size];
+      const observation=point=>{
+        const exact=quote(amount,point.rate);
+        return {...point,exact,meets:compareQuote(exact,minimum)>=0};
+      };
+      changes.push({size,amount,from:observation(last),to:observation(current)});
+    }
+    last=current;
+  }
+  const groups=[...frequencies].sort(([a],[b])=>(a??Infinity)-(b??Infinity));
+  return {groups,changes,samples:prices.length,first:prices[0][0],last:last.time};
+}

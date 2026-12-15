@@ -221,3 +221,42 @@ h1{ text-wrap:balance }
 #separateReport{margin:20px 0 8px;padding:12px 14px;border-top:2px solid #285b49;background:#e8eee2;font-size:15px;font-weight:650;overflow-wrap:anywhere}
 #clearQuick{background:#fffef8;color:#18362e}
 #clearQuick[hidden],#separateReport[hidden]{display:none}
+
+#weekCount{background:#fffef8;border:1px solid #bccfbb;border-radius:14px;margin:14px 0;scroll-margin-top:12px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#weekCount summary{padding:15px 18px;font-weight:700}
+.weekBody{padding:0 18px 15px}
+.weekBody small{display:block;color:#435b52;font-size:14px}
+#weekBars{margin:14px 0;display:grid;gap:7px}
+#weekBars>div{display:grid;align-items:center;gap:16px;grid-template-columns:8em minmax(0,1fr) 7em}
+#weekBars span{text-align:right}
+#weekBars>div>div{height:11px;background:#e6eade;border-radius:6px;overflow:hidden}
+#weekBars i{display:block;height:100%;background:#337459;border-radius:6px}
+#weekBars i.miss{background:#ae541f}
+#weekSwitch{border-top:1px solid #ced9c7;margin:16px 0 12px;padding-top:12px}
+.switchNav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.switchNav button{min-height:44px;font-weight:650}
+.switchNav button:disabled{opacity:.58;cursor:default}
+#switchAmount{margin:7px 0 10px}
+#switchPoints{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#switchPoints>div{border-radius:10px;padding:14px}
+#switchPoints .enough{background:#e5f2dc}
+#switchPoints .shortfall{background:#fff1db}
+#switchPoints strong{display:block;font-size:clamp(23px,3vw,32px);letter-spacing:-.035em}
+#switchPoints b{display:block;font-size:15px}
+#switchPoints .shortfall b{color:#873812}
+@media(max-width:600px){
+  #switchPoints{grid-template-columns:1fr;gap:6px}
+  #weekCount summary{padding:12px}
+  .weekBody{padding:0 12px 12px}
+  #weekBars>div{grid-template-columns:auto auto;gap:4px}
+  #weekBars>div>div{grid-row:2;grid-column:1/-1}
+  #switchPoints>div{padding:10px 12px}
+  .switchNav{font-size:15px}
+  .switchNav button{padding:6px 10px}
+}
+
+.weekTry{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;background:#eff3e9;border-radius:10px;padding:10px 12px;margin:12px 0}
+.weekTry label{font-size:15px;font-weight:650}
+.weekTry input{width:6em;min-height:44px;padding:6px 9px;border:1px solid #688270;background:white;border-radius:6px}
+.weekTry span{font-size:15px;flex:1 1 240px}
+.weekTry input[aria-invalid=true]{border-color:#a04419}

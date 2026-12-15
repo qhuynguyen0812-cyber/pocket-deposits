@@ -919,3 +919,69 @@ test("small uneven deposits match enumeration of every subset",()=>{
   }
   assert.equal(cases,25344);
 });
+
+// The saved wallet is only an example. Test every recorded price against
+// all possible subsets without using the implementation's sorted prefixes.
+import {weeklyCounts} from "./demo/core.mjs";
+const fixed=inspect(example).empty.map(row=>row.lamports);
+test("the saved week needs five or six deposits and has eight changes",()=>{
+  const report=weeklyCounts(fixed,example,"vnd",15000);
+  assert.deepEqual(report.groups,[[5,156],[6,13]]);
+  assert.equal(report.samples,169);
+  assert.equal(report.changes.length,8);
+  const {size,amount,from,to}=report.changes[0];
+  assert.equal(size,5);
+  assert.equal(amount,10196400n);
+  assert.deepEqual([from.time,to.time],[Date.UTC(2026,11,5),Date.UTC(2026,11,5,1)]);
+  assert.deepEqual([from.meets,to.meets],[true,false]);
+  assert.deepEqual(weeklyCounts(fixed,example,"vnd",20000).groups,[[6,15],[null,154]]);
+});
+
+test("every counted transition agrees with an exhaustive subset search",()=>{
+  for(const amounts of [fixed,[340000,2300000,5700000,1,0,3100000]]) {
+    const combos=Array.from({length:2**amounts.length},(_,mask)=>{
+      const kept=amounts.filter((_,i)=>mask&(1<<i));
+      return [kept.length,kept.reduce((sum,n)=>sum+n,0)];
+    }).sort(([a],[b])=>a-b);
+    for(const [code,minima] of [["vnd",[1,15000,20000,30000]],["usd",[.1,.6,.8,1]],["eur",[.1,.6,.7,1]]]){
+      for(const limit of minima) {
+        const counts=new Map(),flips=[];
+        let previous;
+        for(const [time,rate] of example.market.charts[code]) {
+          const count=combos.find(([,n])=>n*rate>=1e9*limit)?.[0]??null;
+          counts.set(count,(counts.get(count)??0)+1);
+          if(previous!==undefined && previous!==count) flips.push([time,previous,count]);
+          previous=count;
+        }
+        const r=weeklyCounts(amounts,example,code,limit);
+        assert.deepEqual(new Map(r.groups),counts);
+        assert.deepEqual(r.changes.map(c=>[c.to.time,c.from.count,c.to.count]),flips);
+        for(const c of r.changes)assert.notEqual(c.from.meets,c.to.meets);
+      }
+    }
+  }
+});
+
+test("an exact boundary, a one-lamport miss and a return to the boundary",()=>{
+  const s=structuredClone(example);
+  for(const p of s.market.charts.vnd)p[1]=1562500;
+  s.market.charts.vnd[1][1]=1562499.9999999998;
+  const amounts=[1,9600000];
+  const result=weeklyCounts(amounts,s,"vnd",15000);
+  assert.deepEqual(result.groups,[[1,168],[2,1]]);
+  assert.deepEqual(result.changes.map(c=>c.from.meets),[true,false]);
+  assert.deepEqual(amounts,[1,9600000]);
+  assert.deepEqual(weeklyCounts([9599999],s,"vnd",15000).groups,[[null,169]]);
+  assert.deepEqual(weeklyCounts([0],s,"vnd",1).changes,[]);
+});
+
+test("invalid minima, missing history and incomplete charts have no weekly counts",()=>{
+  for(const n of [-1,0,NaN,Infinity,undefined])assert.equal(weeklyCounts(fixed,example,"vnd",n),null);
+  for(const a of [null,[],[0.1],[-1],["100"],[Number.MAX_SAFE_INTEGER+1]])
+    assert.equal(weeklyCounts(a,example,"usd",1),null);
+  const s=structuredClone(example);
+  s.market.charts.vnd.splice(35,4);
+  assert.equal(weeklyCounts(fixed,s,"vnd",15000),null);
+  assert.equal(weeklyCounts(fixed,example,"xyz",1),null);
+  assert.equal(weeklyCounts(fixed,null,"usd",1),null);
+});

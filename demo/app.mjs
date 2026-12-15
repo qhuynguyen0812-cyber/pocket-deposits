@@ -1,4 +1,4 @@
-import {depositCount, liveValue, currentSpot, recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=count6";
+import {weeklyCounts, depositCount, liveValue, currentSpot, recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=week7";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -374,7 +374,90 @@ function drawCoverage() {
   if(currentMarket)$("scopeSource").append("Priced "+when(currentMarket.stamp*1000)+
     ". Each comparison holds SOL fixed across the same prices. ",priceSource());
 }
+let weekReport=null, switchIndex=0;
+function drawWeekCount() {
+  const minimum=$("threshold").valueAsNumber;
+  const amounts=result.empty.map(row=>row.lamports);
+  weekReport=currentMarket?.points.length
+    ? weeklyCounts(amounts,refreshed.get(currency())||data,currency(),minimum) : null;
+  const box=$("weekCount");
+  box.hidden=!weekReport;
+  $("weekBars").replaceChildren();
+  $("switchPoints").replaceChildren();
+  $("weekSwitch").hidden=true;
+  $("weekTrial").textContent="";
+  if(!weekReport)return;
+  const {groups,changes,samples,first,last}=weekReport;
+  const limit=Number.isSafeInteger(minimum)?money(minimum):minimum+" "+currency().toUpperCase();
+  $("weekQuestion").textContent="How many deposits would cover "+limit+" over the week?";
+  $("weekScope").textContent="Fewest needed at each of "+samples+
+    " recorded prices. We keep the same balances and count the largest first, before fees or exclusions.";
+  for(const [count,hits] of groups){
+    const item=el("div","");
+    const track=el("div",""), fill=el("i","");
+    fill.style.width=(100*hits/samples)+"%";
+    if(count===null)fill.className="miss";
+    track.setAttribute("aria-hidden","true");
+    track.append(fill);
+    const label=count===null?"All fall short":count+(count===1?" deposit":" deposits");
+    item.append(el("b",label),track,el("span",hits+" of "+samples));
+    $("weekBars").append(item);
+  }
+  $("weekFoot").replaceChildren("Values are rounded for display only. "+when(first)+" – "+when(last)+". Each price counts once. ",priceSource());
+  $("weekSize").max=String(amounts.length);
+  $("weekSize").value=String(changes[0]?.size??groups[0][0]??amounts.length);
+  tryWeekSize();
+  switchIndex=0;
+  $("weekSwitch").hidden=!changes.length;
+  $("olderSwitch").hidden=$("newerSwitch").hidden=changes.length<=1;
+  if(changes.length)drawSwitch();
+}
+function tryWeekSize(){
+  if(!weekReport)return;
+  const size=$("weekSize").valueAsNumber;
+  const max=result.empty.length;
+  const valid=Number.isSafeInteger(size) && size>=1 && size<=max;
+  $("weekSize").setAttribute("aria-invalid",String(!valid));
+  if(!valid){
+    $("weekTrial").textContent="Enter a whole number from 1 to "+max+".";
+    return;
+  }
+  const hits=weekReport.groups.reduce((sum,[k,n])=>k!==null && k<=size ? sum+n : sum,0);
+  const subject=max===1?"This deposit":size===max?"All "+size+" deposits":size===1?"The largest deposit":"The "+size+" largest deposits";
+  $("weekTrial").textContent=subject+" reached your minimum at "+hits+" of "+weekReport.samples+" prices.";
+}
+$("weekSize").oninput=tryWeekSize;
+function drawSwitch(){
+  if(!weekReport?.changes.length)return;
+  const {changes}=weekReport;
+  const {size,amount,from,to}=changes[switchIndex];
+  $("switchLabel").textContent="Change "+(switchIndex+1)+" of "+changes.length;
+  const active=document.activeElement;
+  $("olderSwitch").disabled=switchIndex===0;
+  $("newerSwitch").disabled=switchIndex===changes.length-1;
+  if(changes.length>1 && (active===$("olderSwitch") || active===$("newerSwitch")) && active.disabled){
+    (switchIndex===0?$("newerSwitch"):$("olderSwitch")).focus({preventScroll:true});
+  }
+  const subject=size===1?"deposit":size+" deposits";
+  $("switchAmount").textContent="What changed? Compare the same "+subject+" ("+sol(amount)+" SOL) at two consecutive prices.";
+  $("switchPoints").replaceChildren();
+  for(const row of [from,to]){
+    const cell=el("div","");
+    const label=row.count===null?"All fall short":row.count+" needed";
+    cell.className=row.meets?"enough":"shortfall";
+    cell.append(el("small",when(row.time)),el("strong","≈ "+money(Number(row.exact))),
+      el("b",(row.meets?"Meets minimum":"Below minimum")+" · "+label),
+      el("small","1 SOL ≈ "+money(row.rate)));
+    $("switchPoints").append(cell);
+  }
+}
+$("olderSwitch").onclick=()=>{if(switchIndex>0){switchIndex--;drawSwitch();}};
+$("newerSwitch").onclick=()=>{
+  if(weekReport && switchIndex+1<weekReport.changes.length){switchIndex++;drawSwitch();}
+};
+
 function compare() {
+  drawWeekCount();
   showVerifiedValue();
   displayPlan();
   drawCoverage();
@@ -484,6 +567,7 @@ function show(snapshot,label,id) {
   if(typeof snapshot?.capturedAt!=="string") throw Error("Missing capture date");
   const firstReport=!data;
   const checked=inspect(snapshot);
+  $("weekCount").open=false;
   data=snapshot;
   result=checked;
   $("retryExample").hidden=true;
@@ -513,8 +597,9 @@ function show(snapshot,label,id) {
     ? "Read from your file. Use Recheck recorded accounts to compare it with Solana." : "");
   groups();
   showingExample=label==="Public example";buildPlan();loadCoverage(snapshot);render();
-  if(firstReport && showingExample && location.hash==="#five-or-six"){
+  if(firstReport && showingExample && ["#five-or-six","#weekCount"].includes(location.hash)){
     $("jumpCount").click();
+    if(location.hash==="#weekCount")$("weekCount").scrollIntoView();
   }
   if(firstReport && location.hash==="#verifyGroup" && result.rows.length) $("verifyGroup").scrollIntoView();
   if(firstReport && location.hash==="#costs" && !$("plan").hidden){
@@ -741,9 +826,10 @@ $("jumpCount").onclick=e=>{
     $("currency").dispatchEvent(new Event("change"));
   }
   choices[0].click();
+  $("weekCount").open=!$("weekCount").hidden;
   $("five-or-six").setAttribute("tabindex","-1");
   $("five-or-six").focus({preventScroll:true});
-  $("five-or-six").scrollIntoView({block:"center"});
+  $("five-or-six").scrollIntoView({block:"start"});
 };
 sample();
 
@@ -852,6 +938,9 @@ function expirePair(){
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)expirePair();});
 window.addEventListener("pageshow",expirePair);
+function resumeQuote(){if(verifiedSpot)showVerifiedValue();}
+window.addEventListener("pageshow",resumeQuote);
+window.addEventListener("focus",resumeQuote);
 window.addEventListener("focus",expirePair);
 function schedulePairExpiry(stamp){
   clearTimeout(pairExpiry);

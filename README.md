@@ -1,8 +1,18 @@
 # Pocket Deposits
 
-**[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Recheck 41 addresses on Solana](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup) · [Run a full scan locally](#find-accounts-for-a-wallet)
+**[Why five deposits became six](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#weekCount)** · **[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Recheck 41 addresses on Solana](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup) · [Run a full scan locally](#find-accounts-for-a-wallet)
 
 Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
+
+## Can the answer change in an hour?
+
+[Open the recorded week](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#weekCount). At 00:00 UTC on 5 December, five equal deposits held **0.0101964 SOL**, worth about **15,306 ₫**. At 01:00 UTC the same amount was worth **14,948 ₫**. A sixth deposit would have been needed to reach 15,000 ₫. The wallet is held fixed in this comparison. Only the CoinGecko price varies.
+
+- Change **Try this many deposits** from 5 to 6. Coverage goes from **156 of 169** prices to **169 of 169**. Use **Next** to check all eight changes in the minimum count.
+- Change **My minimum value** to 20,000 ₫. Even all six fall short at 154 prices. Each price counts once, regardless of the time between observations. This measures past observations and does not predict a payout.
+- The bars count the *fewest* deposits needed. The input tests whether a chosen number would be *enough*. Both use the largest deposits first and ignore fees and set-aside choices. A missing week hides this comparison.
+
+[Inspect the dated observations](demo/sample.json) or [check the count against every subset](test.mjs). Each comparison uses whole lamports and the original parsed price before display rounding. No address, API key or live service is needed for this example.
 
 ## How many deposits would cover 15,000 ₫?
 
