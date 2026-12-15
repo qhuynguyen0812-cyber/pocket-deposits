@@ -1,4 +1,4 @@
-import {quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=week2";
+import {coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=scope3";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -216,8 +216,87 @@ $("resetPlan").onclick=()=>{
   displayPlan();
   ($("tryKeep").hidden ? $("planChoices").querySelector("summary") : $("tryKeep")).focus();
 };
+let coverage=null;
+function focusCoverage() {
+  if (!coverage) return;
+  $("coverage").open=true;
+  $("scopeTitle").focus({preventScroll:true});
+  $("coverage").scrollIntoView({block:"start"});
+}
+$("jumpScope").onclick=focusCoverage;
+window.addEventListener("hashchange",()=>{if(location.hash==="#coverage")focusCoverage();});
+
+async function loadCoverage(snapshot) {
+  coverage=null;
+  $("coverage").hidden=$("jumpScope").hidden=true;
+  $("coverage").open=$("scopeEvidence").open=false;
+  $("scopeList").replaceChildren();
+  if (!result.empty.length || !result.personal || !globalThis.crypto?.subtle) return;
+  let checked;
+  try {checked=await coverageOf(snapshot);}
+  catch {return;}
+  if (data!==snapshot) return;
+  coverage=checked;
+  const {accounts,outside}=coverage;
+  $("scopeContext").textContent=result.rows.length+" recorded "+(result.rows.length===1?"account":"accounts")+
+    " for "+short(data.owner)+" · "+when(data.capturedAt)+
+    ". We compare the nine standard addresses with this whole snapshot, before fees or exclusions. New accounts may exist.";
+  $("scopeTitle").textContent=outside.size
+    ? "The 9-token check misses "+outside.size+" empty "+(outside.size===1?"account":"accounts")+" here"
+    : "The 9-token check covers every empty account here";
+  for (const item of accounts) {
+    const row=el("li","");
+    const link=el("a",short(item.key)+" ↗");
+    link.href="https://explorer.solana.com/address/"+item.key;
+    link.target="_blank";link.rel="noreferrer";
+    link.setAttribute("aria-label","Inspect "+item.key+" on Solana Explorer");
+    row.append(link,el("span",item.name ? item.name+" · in both" : "Outside quick check"),el("span",sol(item.lamports)+" SOL"));
+    $("scopeList").append(row);
+  }
+  $("coverage").hidden=false;
+  $("jumpScope").hidden=!showingExample;
+  drawCoverage();
+  if (location.hash==="#coverage") focusCoverage();
+}
+$("scopeTry").onclick=()=>{
+  const [low]=presets[currency()];
+  choices[Number($("threshold").valueAsNumber===low)].click();
+};
+function drawCoverage() {
+  if(!coverage)return;
+  const {report,outside}=coverage;
+  const minimum=$("threshold").valueAsNumber;
+  const p=planDeposits(report,outside,refreshed.get(currency())||data,currency(),minimum);
+  const label=(n,v)=>n+(n===1?" empty account":" empty accounts")+(v===null?"":" · ≈ "+money(v));
+  $("scopeQuick").textContent=sol(p.remaining)+" SOL";
+  $("scopeAll").textContent=sol(report.total)+" SOL";
+  $("scopeSmall").textContent=label(report.empty.length-p.count,p.value);
+  $("scopeFull").textContent=label(report.empty.length,currentMarket?.value??null);
+  $("scopeShare").style.width=(report.total===0n?0:Number(10000n*p.remaining/report.total)/100)+"%";
+  $("scopeTotalBar").style.width=report.total===0n?"0%":"100%";
+  const h=p.history;
+  $("scopeTry").hidden=!h || !showingExample || refreshed.has(currency());
+  if(!$("scopeTry").hidden){
+    const [low,high]=presets[currency()];
+    $("scopeTry").textContent="Try a minimum of "+money(minimum===low?high:low);
+  }
+  let info="No weekly price comparison available.";
+  if(!Number.isFinite(minimum)||minimum<0) info="Enter a minimum of zero or more above.";
+  else if(h){
+    const gap=h.allHits-h.remainingHits;
+    info="The quick check reaches your "+minimum.toLocaleString("en-US",{maximumSignificantDigits:17})+" "+currency().toUpperCase()+
+      " minimum at "+h.remainingHits+" of "+h.samples+
+      " prices. All empty accounts together reach it at "+h.allHits+" of "+h.samples+". "+
+      (gap?"That changes the answer at "+gap+(gap===1?" price.":" prices."):"The answer stays the same at each price.");
+  }
+  $("scopeVerdict").textContent=info;
+  $("scopeSource").replaceChildren();
+  if(currentMarket)$("scopeSource").append("Priced "+when(currentMarket.stamp*1000)+
+    ". Each comparison holds SOL fixed across the same prices. ",priceSource());
+}
 function compare() {
   displayPlan();
+  drawCoverage();
   const n=$("threshold").valueAsNumber;
   for (const [index, button] of choices.entries()) {
     button.setAttribute("aria-pressed",String(presets[currency()][index] === n));
@@ -345,7 +424,7 @@ function show(snapshot,label,id) {
   activity(label==="Imported snapshot"
     ? "Read from your file. Use Recheck recorded accounts to compare it with Solana." : "");
   groups();
-  showingExample=label==="Public example";buildPlan();render();
+  showingExample=label==="Public example";buildPlan();loadCoverage(snapshot);render();
   if(firstReport && location.hash==="#costs" && !$("plan").hidden){
     $("costs").open=true;
     $("plan").scrollIntoView();
@@ -650,6 +729,11 @@ function displayComparison({rows,slot,total}){
   if(quick){
     pairOut.append(el("small","9 standard addresses checked for "+short($("pairWallet").value.trim())+
       ". Other tokens and nonstandard accounts are outside this check."));
+    if(coverage && data.owner===$("pairWallet").value.trim()){
+      const jump=el("a","Compare coverage on the recorded snapshot ↓");
+      jump.href="#coverage";jump.onclick=focusCoverage;
+      pairOut.append(jump);
+    }
   }
   const display=quick?rows.filter(row=>row.kind!=="missing").sort((a,b)=>
     Number(b.kind==="empty")-Number(a.kind==="empty")):rows;

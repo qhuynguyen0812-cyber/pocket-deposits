@@ -4,6 +4,19 @@
 
 Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
 
+## Can a quick check change the answer?
+
+[Compare the same wallet at the same recorded slots](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#coverage). Press **Try a minimum of 15.000 ₫**, then switch back to 20.000 ₫. Both sides use the same 169 [CoinGecko SOL prices](https://www.coingecko.com/en/coins/solana) and hold each amount fixed before fees.
+
+| Scope | Empty accounts | SOL held | Prices reaching 15,000 VND | Prices reaching 20,000 VND |
+| --- | ---: | ---: | ---: | ---: |
+| Nine standard addresses | 2 | 0.00407856 | 0 of 169 | 0 of 169 |
+| All 41 recorded accounts | 6 | 0.01223568 | 169 of 169 | 15 of 169 |
+
+The difference is **0.00815712 SOL** across four addresses. Expand the account list to check each on Explorer. To check all 41 addresses again, follow **Recheck the recorded addresses on Solana** and press **Recheck recorded accounts**. This sends those public addresses to PublicNode. Newly opened accounts need a fresh wallet scan.
+
+The comparison also works with an imported snapshot. It derives each standard address locally from the owner, token program and mint. A second account for the same token stays outside the quick check. No account details leave your browser when you open the comparison. The separate live lookup has its own timestamp and minimum.
+
 ## New here?
 
 [Walk through a saved wallet in English](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/start.html) or [xem hướng dẫn tiếng Việt](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/start.html?lang=vi). Both versions work without a wallet or an API key. After running the local preview, open [/start.html](http://127.0.0.1:8963/start.html).
@@ -99,7 +112,7 @@ The address comes from the [Solana Foundation RPC documentation](https://github.
 
 For a contrasting live example, paste `83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri` from the [Solana getBalance example](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getbalance.mdx). On 12 December the scan found one classic account at slot 480583660 and no Token-2022 accounts at slot 480583662. No deposit met the criteria. A complete read with zero qualifying accounts replaces the previous result. A failed or partial read keeps it.
 
-Run `node --test test.mjs lesson.test.mjs snapshot.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
+Run `node --test test.mjs lesson.test.mjs snapshot.test.mjs coverage.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
 
 Built during the December 2026 Long Tail hackathon. AI assistance was used for research, implementation, testing and demo preparation.
 

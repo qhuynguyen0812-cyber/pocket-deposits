@@ -304,12 +304,44 @@ const shortlist = [
   ["6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN","TRUMP",6,0]
 ];
 
+async function standardKeys(owner) {
+  return Promise.all(shortlist.map(([mint,,,i])=>associatedKey(owner,mint,PROGRAMS[i])));
+}
+
+// Compare scopes within a single capture. Never mix a live read into the file.
+// Two accounts for the same mint can have different addresses and treatment.
+export async function coverageOf(snapshot) {
+  const report=inspect(snapshot);
+  if (!report.personal) throw Error("wallet");
+  const keys=await standardKeys(snapshot.owner);
+  const standards=new Map(keys.map((key,i)=>[key,shortlist[i]]));
+  const outside=new Set();
+  const accounts=[];
+  for (const group of snapshot.groups) {
+    for (const row of group.rows) {
+      const token=standards.get(row.pubkey);
+      if (!token) continue;
+      const [mint,,decimals,index]=token;
+      const info=row.account?.data?.parsed?.info;
+      if (group.program!==PROGRAMS[index] || info?.mint!==mint ||
+          info.owner!==snapshot.owner || info.tokenAmount?.decimals!==decimals ||
+          !validUnits(info.tokenAmount.amount)) throw Error("incomplete");
+    }
+  }
+  for (const row of report.empty) {
+    const token=standards.get(row.key);
+    if (!token) outside.add(row.key);
+    accounts.push({key:row.key,name:token?.[1]??null,lamports:row.lamports});
+  }
+  return {report,accounts,outside};
+}
+
 // One read for the owner and nine associated accounts. Owner and mint
 // metadata are checked before classification, including the Token-2022 row.
 export async function quickCheck(owner,read) {
   if (!address(owner) || shortlist.some(([mint])=>mint===owner) ||
       owner===SYSTEM || !onCurve(keyBytes(owner))) throw Error("wallet");
-  const keys=await Promise.all(shortlist.map(([mint,,,i])=>associatedKey(owner,mint,PROGRAMS[i])));
+  const keys=await standardKeys(owner);
   if (new Set([owner,...keys]).size!==10) throw Error("address");
   if (await read("getGenesisHash",[])!==GENESIS) throw Error("network");
   const reply=await read("getMultipleAccounts",[[owner,...keys],{encoding:"jsonParsed",commitment:"finalized"}]);

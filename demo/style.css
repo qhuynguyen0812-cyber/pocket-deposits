@@ -174,3 +174,35 @@ h1{ text-wrap:balance }
 .liveMinimum span{display:block;margin-top:4px;color:#395449;font-size:14px}
 #pairResult button{display:block;margin:10px 0;min-height:44px}
 @media(max-width:620px){.liveMinimum{grid-template-columns:minmax(0,1fr)}}
+#coverage{margin:14px 0;background:#fffcf0;border:1px solid #d1c8a6;border-radius:15px;scroll-margin-top:12px}
+#coverage summary{cursor:pointer;font-weight:680;line-height:1.4;padding:16px 20px}
+#coverage summary:focus-visible,#coverage a:focus-visible{outline:3px solid #00715b;outline-offset:3px}
+.scopeBody{padding:0 20px 18px}
+#scopeContext,#scopeSource{display:block;font-size:14px;color:#46594f;margin:0 0 14px}
+.scopeGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 26px}
+.scopeGrid strong,.scopeGrid span{display:block;font-variant-numeric:tabular-nums}
+.scopeGrid strong{font-size:clamp(17px,2.6vw,24px);letter-spacing:-.4px;overflow-wrap:anywhere}
+.scopeGrid span{font-size:14px}
+.scopeGrid span:first-child{font-weight:650}
+.scopeBar{height:9px;border-radius:9px;background:#e5e2d4;margin:6px 0}
+.scopeBar i{display:block;background:#17654e;height:100%;border-radius:inherit}
+#scopeShare{background:#af590b}
+#scopeVerdict{margin:16px 0 5px;font-weight:600;overflow-wrap:anywhere}
+#coverage #scopeEvidence summary{padding:12px 0;font-size:15px}
+#scopeList{list-style:none;padding:0;margin:0 0 15px}
+#scopeList li{display:grid;grid-template-columns:minmax(140px,.8fr) 1fr 1fr;align-items:center;gap:4px 12px;font-size:15px;padding:8px 0;border-bottom:1px solid #e3dec9}
+#scopeList li span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+#scopeList a,#scopeLink{font-weight:650;color:#185542}
+#scopeLink{display:inline-block;padding:10px 0;font-size:15px}
+#scopeTry{background:#153f33;color:#fffdf5;min-height:44px;font-weight:650;padding:9px 14px}
+#scopeTry:hover{background:#23604b}
+#scopeTry:focus-visible{outline:3px solid #187258;outline-offset:3px}
+#verifyGroup{scroll-margin-top:14px}
+@media(max-width:680px){
+  #coverage summary{padding:14px}
+  .scopeBody{padding:0 14px 12px}
+  .scopeGrid{grid-template-columns:1fr;gap:14px}
+  #scopeList li{grid-template-columns:1fr 1fr;font-size:14px;overflow-wrap:anywhere}
+  #scopeList li span:nth-child(2){grid-row:2;grid-column:1/-1}
+  #scopeList li a{display:inline-block;padding:7px 0}
+}
