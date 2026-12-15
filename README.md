@@ -4,6 +4,21 @@
 
 Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
 
+## How many deposits would cover 15,000 ₫?
+
+[Open the five-or-six example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#five-or-six). It sets the example minimum to 15,000 ₫. Try 20,000 ₫, then go back to 15,000 ₫ and choose [Recheck recorded accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup). Look for two different timestamps. Changes in the count can come from the accounts, the price or both.
+
+Hold the six equal deposits fixed at 0.00203928 SOL each to isolate the effect of the price. These are two dated observations. A new check can differ.
+
+| CoinGecko observation (UTC) | VND per SOL | Five deposits (VND, rounded) | Six deposits (VND, rounded) | Fewest for 15,000 ₫ |
+| --- | ---: | ---: | ---: | ---: |
+| 11 Dec 2026, 04:33 | 1,519,076 | 15,489 | 18,587 | 5 |
+| 15 Dec 2026, 12:10 | 1,454,865 | 14,834 | 17,801 | 6 |
+
+The count is a comparison before costs. It never selects or closes accounts. For unequal balances the largest *k* deposits have the greatest possible total for that count. Sum in whole lamports until the first count that meets the unrounded minimum. No smaller subset can reach it. The app also shows the shortfall with one fewer. Run `node --test test.mjs` to compare with exhaustive subset enumeration in 25,344 small examples.
+
+The saved report, a recheck of its addresses and a live quick check each use their own account set and price. **Clear quick check** removes the typed wallet, custom mint and result from the form. It cannot undo a request already sent. The quick check covers up to nine standard accounts. Discovering other accounts requires the local scan below.
+
 ## Can a quick check change the answer?
 
 [Compare the same wallet at the same recorded slots](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#coverage). Press **Try a minimum of 15.000 ₫**, then switch back to 20.000 ₫. Both sides use the same 169 [CoinGecko SOL prices](https://www.coingecko.com/en/coins/solana) and hold each amount fixed before fees.

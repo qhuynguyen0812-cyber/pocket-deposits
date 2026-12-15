@@ -1,4 +1,4 @@
-import {liveValue, currentSpot, recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=live5";
+import {depositCount, liveValue, currentSpot, recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=count6";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -11,7 +11,7 @@ if(local) $("privacy").textContent="Your local server sends the public address t
 const thresholds = {vnd:20000,usd:1,eur:1};
 const names = {empty:"Empty accounts to review",occupied:"Accounts still holding tokens",wrapped:"Wrapped SOL accounts",review:"Accounts needing a closer look"};
 let data, result, currentMarket, version = 0, showingExample = false;
-let verifiedTotal, verifiedSpot;
+let verifiedTotal, verifiedSpot, verifiedBalances=[];
 let verifiedPricing=false, quoteVersion=0, quoteExpiry;
 let verifiedStatus = "";
 let refreshed = new Map();
@@ -39,6 +39,26 @@ function priceSource(){
   link.target="_blank";
   link.rel="noreferrer";
   return link;
+}
+function describeCount(target, amounts, rate, minimum) {
+  const result=depositCount(amounts, rate, minimum);
+  target.replaceChildren();
+  if(!result || !amounts.length || !minimum) return;
+  const {count,required,covered,smaller}=result;
+  const n=amounts.length;
+  if(count===null) {
+    target.append(el("strong",n===1?"One deposit falls short.":"Even all "+n+" deposits fall short."),
+      el("small","Gap before fees · "+sol(required-covered)+" SOL"));
+    return;
+  }
+  const same=amounts.every(v=>v===amounts[0]);
+  const title=count===n ? (n===1?"This deposit meets your minimum.":"You need all "+n+" deposits.") :
+    same ? (count===1?"Any one of "+n+" deposits is enough.":"Any "+count+" of "+n+" deposits are enough.") :
+      (count===1?"The largest deposit meets your minimum.":"The "+count+" largest deposits meet your minimum.");
+  target.append(el("strong",title));
+  const detail=count===1 ? covered===required ? "One deposit covers the minimum exactly." : "One deposit covers it with "+sol(covered-required)+" SOL to spare." :
+    (same?"With one fewer":"With the largest "+(count-1))+", you fall short by "+sol(required-smaller)+" SOL.";
+  target.append(el("small",detail+" Before fees."));
 }
 function showVerifiedValue() {
   const host=$("verifyValue"), retry=$("verifyPrice");
@@ -73,6 +93,10 @@ function showVerifiedValue() {
     link.href="#threshold";
     verdict.append(link," before rounding.");
     host.append(verdict);
+    const summary=el("div","");
+    summary.className="countHint";
+    describeCount(summary,verifiedBalances,verifiedSpot[currency()],minimum);
+    host.append(summary);
   }
   const line=el("small","1 SOL = "+money(verifiedSpot[currency()])+" · "+when(price.stamp*1000)+" · ");
   line.append(priceSource());
@@ -359,6 +383,7 @@ function compare() {
     button.setAttribute("aria-pressed",String(presets[currency()][index] === n));
   }
   $("frequency").textContent="";
+  describeCount($("countHint"), result.empty.map(r=>r.lamports), currentMarket?.rate,n);
   if(!Number.isFinite(n)||n<0){$("comparison").textContent="Enter a minimum of zero or more.";return;}
   thresholds[currency()]=n;
   if(!result.empty.length){$("comparison").textContent="No empty accounts passed the checks at these slots.";return;}
@@ -414,7 +439,7 @@ function draw() {
 function showContrast(isExample) {
   const rows=isExample && depositExample(result.rows);
   // Never attach the public wallet's example to a visitor's own report.
-  $("sampleNote").hidden=!isExample;
+  $("sampleNote").hidden=$("jumpCount").hidden=!isExample;
   $("allExample").hidden=!isExample;
   $("why-zero").hidden=$("exampleJump").hidden=!rows;
   $("contrast").replaceChildren();
@@ -466,6 +491,7 @@ function show(snapshot,label,id) {
   $("oneKey").value="";$("oneResult").textContent="";singleId++;
   $("ownerProof").textContent=snapshot.owner;
   $("ownerProof").href="https://explorer.solana.com/address/"+snapshot.owner;
+  verifiedBalances=[];
   verifiedTotal=verifiedSpot=undefined;
   verifiedPricing=false;
   quoteVersion++;
@@ -477,6 +503,7 @@ function show(snapshot,label,id) {
   $("verifyChanges").replaceChildren();
   $("verifyChanges").hidden=true;
   $("report").hidden=false;$("source").textContent=label+" · "+short(data.owner);
+  updateBoundary();
   $("evidence").textContent="Wallet read at slot "+data.ownerRead.context.slot+". "+
     data.groups.map(g=>(g.program===PROGRAMS[0]?"SPL Token":"Token-2022")+" · "+g.rows.length+" at slot "+g.slot).join(". ")+".";
   $("recorded").textContent=when(data.capturedAt)+" · "+(label==="Live wallet"?"Finalized mainnet read":"Saved snapshot");
@@ -486,6 +513,9 @@ function show(snapshot,label,id) {
     ? "Read from your file. Use Recheck recorded accounts to compare it with Solana." : "");
   groups();
   showingExample=label==="Public example";buildPlan();loadCoverage(snapshot);render();
+  if(firstReport && showingExample && location.hash==="#five-or-six"){
+    $("jumpCount").click();
+  }
   if(firstReport && location.hash==="#verifyGroup" && result.rows.length) $("verifyGroup").scrollIntoView();
   if(firstReport && location.hash==="#costs" && !$("plan").hidden){
     $("costs").open=true;
@@ -657,7 +687,7 @@ $("verifyRecorded").onclick=async()=>{
     if(genesis!==snapshot.genesis)throw Error("Wrong network");
     let minimumSlot=Math.max(...snapshot.groups.map(group=>group.slot));
     let firstSlot, lastSlot, total=0n, count=0;
-    const differences=[];
+    const differences=[], balances=[];
     // PublicNode accepts ten addresses per call, including the wallet.
     const tokensPerBatch=9;
     for(let offset=0;offset<rows.length;offset+=tokensPerBatch){
@@ -671,7 +701,7 @@ $("verifyRecorded").onclick=async()=>{
       for(const [index,row] of checked.entries()){
         const previous=batch[index];
         if(row.eligible){
-          count++; total+=BigInt(row.lamports);
+          count++; total+=BigInt(row.lamports); balances.push(row.lamports);
           if(previous.kind!=="empty"){
             differences.push(el("li",short(row.key)+" · Newly eligible: "+sol(row.lamports)+" SOL"));
           } else if(row.lamports!==previous.lamports){
@@ -688,6 +718,7 @@ $("verifyRecorded").onclick=async()=>{
       sol(total)+" SOL at finalized "+slots+".";
     status.textContent=verifiedStatus;
     verifiedTotal=total;
+    verifiedBalances=balances;
     verifiedSpot=undefined;
     verifiedPricing=false;
     quoteVersion++;
@@ -702,6 +733,18 @@ $("verifyRecorded").onclick=async()=>{
     if(data===snapshot)button.disabled=false;
   }
 };
+$("jumpCount").onclick=e=>{
+  e.preventDefault();
+  if(!showingExample)return;
+  if(currency()!=="vnd"){
+    $("currency").value="vnd";
+    $("currency").dispatchEvent(new Event("change"));
+  }
+  choices[0].click();
+  $("five-or-six").setAttribute("tabindex","-1");
+  $("five-or-six").focus({preventScroll:true});
+  $("five-or-six").scrollIntoView({block:"center"});
+};
 sample();
 
 $("showHow").addEventListener("click",()=>{ $("how").open=true; });
@@ -712,10 +755,26 @@ let loadWeek=null, currencyRequest=0;
 const liveFloors = new Map([["vnd","3000"],["usd","0.10"],["eur","0.10"]]);
 const pairOut=$("pairResult");
 let pairExpiry;
+function updateBoundary(){
+  const entered=$("pairWallet").value.trim();
+  const active=!!entered || !!$("pairMint").value.trim() || !!pairOut.textContent;
+  $("clearQuick").hidden=!active;
+  $("separateReport").hidden=!(active && data);
+  if(active && data) $("separateReport").textContent=entered===data.owner
+    ? "Separate report below · Same address, different check. Compare the dates and accounts."
+    : "Separate report · Figures below are for "+short(data.owner)+". They are independent of your quick check.";
+}
+$("clearQuick").onclick=()=>{
+  $("pairWallet").value=$("pairMint").value="";
+  $("assetChoice").value="quick";
+  invalidatePair();
+  $("pairWallet").focus();
+};
 function invalidatePair(){
   clearTimeout(pairExpiry);
   pairVersion++;currencyRequest++;loadWeek=null;
   pairRead=pairPrice=null;pairOut.replaceChildren();
+  updateBoundary();
   const custom=$("assetChoice").value==="other";
   $("customMint").hidden=!custom;$("pairMint").required=custom;
   $("tryJito").disabled=false;
@@ -746,12 +805,15 @@ function liveMinimum(value) {
   const output=el("div","");
   output.id="weekResult";
   const verdict=el("strong",""), history=el("span","");
-  output.append(verdict,history);
+  const countHint=el("div","");
+  countHint.className="countHint";
+  output.append(verdict,history,countHint);
   function update(){
     const floor=input.valueAsNumber;
     const valid=Number.isFinite(floor) && floor>=0;
     input.setAttribute("aria-invalid",String(!valid));
     history.textContent="";
+    describeCount(countHint,pairRead.rows.filter(r=>r.kind==="empty").map(r=>r.lamports),value.rate,floor);
     if(!valid){
       verdict.textContent="Enter a minimum of zero or more.";
       return;
@@ -867,8 +929,8 @@ function displayComparison({rows,slot,total}){
   if(quick){
     const missing=rows.filter(r=>r.kind==="missing").map(r=>r.name);
     if(missing.length)pairOut.append(el("p","No standard account found for "+missing.join(", ")+"."));
-    pairOut.append(el("small","Finalized slot "+slot+" · No funds moved. The saved example covers 41 accounts at an earlier slot."));
-  }else pairOut.append(el("small","Finalized slot "+slot+" · Only these two standard accounts were checked."));
+    pairOut.append(el("small","Finalized slot "+slot+" · No funds moved. Other accounts need a separate check."));
+  }else pairOut.append(el("small","Wallet "+short($("pairWallet").value.trim())+" · Finalized slot "+slot+" · Two standard accounts only."));
 }
 function displayPair(){
   clearTimeout(pairExpiry);
@@ -894,7 +956,7 @@ function displayPair(){
     if(value)pairOut.append(el("div",money(value.value)+" before fees · "+when(value.stamp*1000)),priceSource());
     else {pairOut.append(el("span","No fresh price. Your SOL reading is unchanged."));retryPrices();}
   }else if(isEmpty)pairOut.append(el("span","Checking the SOL price…"));
-  pairOut.append(el("p",hint),el("small","Finalized slot "+slot+" · "+short(key)));
+  pairOut.append(el("p",hint),el("small","Wallet "+short($("pairWallet").value.trim())+" · Finalized slot "+slot+" · Token account "+short(key)));
   const link=el("a","View account on Solana Explorer");
   link.href="https://explorer.solana.com/address/"+key;link.target="_blank";link.rel="noreferrer";
   pairOut.append(link);
@@ -930,16 +992,17 @@ $("pairForm").onsubmit=async e=>{
   if(!address(owner)||(!both && !quick && (!address(mint)||owner===mint))){
     if(!address(owner))$("pairWallet").value="";
     if(!address(mint))$("pairMint").value="";
+    updateBoundary();
     pairOut.textContent=quick||both?"Use only a public Solana wallet address.":"Use a public wallet address and a different token mint address.";
     return;
   }
   $("tryJito").disabled=true;
-  $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=true);
+  $("pairForm").querySelectorAll("button:not(#clearQuick)").forEach(b=>b.disabled=true);
   pairOut.textContent=quick?"Checking nine accounts together…":both?"Checking two accounts at the same slot…":"Checking one account on Solana mainnet…";
   try{
     const result=quick?await quickCheck(owner,rpc):both?await compareDeposits(owner,rpc):await checkDeposit(owner,mint,rpc);
     if(id!==pairVersion)return;
-    pairRead=result;displayPair();
+    pairRead=result;displayPair();updateBoundary();
     if(quick && ($("pairForm").contains(document.activeElement) || document.activeElement===document.body)){
       pairOut.focus({preventScroll:true});
       pairOut.scrollIntoView({block:"nearest"});

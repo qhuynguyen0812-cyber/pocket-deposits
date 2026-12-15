@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<link rel="modulepreload" href="core.mjs?v=live5">
+<link rel="modulepreload" href="core.mjs?v=count6">
 <link rel="preload" href="sample.json" as="fetch" crossorigin="anonymous">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=receipt4"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=count6"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Selling a token can leave SOL in the account that held it. Check without connecting a wallet or moving funds.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
 <aside id="sampleNote" aria-labelledby="sampleLabel">
   <div><small id="sampleLabel">Saved example · 11 Dec 2026</small>
     <p><strong>6 of 41 accounts</strong> were empty but still held <strong>0.01223568 SOL</strong> in total before fees.</p>
-    <div class="introLinks"><a id="jumpScope" href="#coverage" hidden>Why does the quick check find only two?</a><a href="start.html">First time? Try the walkthrough</a><a lang="vi" href="start.html?lang=vi">Hướng dẫn tiếng Việt</a></div>
+    <div class="introLinks"><a href="#five-or-six" id="jumpCount" hidden>Would five cover 15,000 ₫?</a><a id="jumpScope" href="#coverage" hidden>Why does the quick check find only two?</a><a href="start.html">First time? Try the walkthrough</a><a lang="vi" href="start.html?lang=vi">Hướng dẫn tiếng Việt</a></div>
   </div>
   <a id="exampleJump" href="#why-zero" hidden>Why skip an account showing 0.00?</a>
 </aside>
@@ -20,16 +20,17 @@
 </div>
 <details id="pair">
 <summary>Check your wallet · 9 tokens</summary>
-<p>Paste the public address shown under Receive in your Solana wallet. We check the standard accounts for JitoSOL, USDC, USDT, RAY, JUP, mSOL, BONK, PYUSD and TRUMP. This is a partial check. The saved example below stays separate.</p>
+<p>Paste the public address shown under Receive in your Solana wallet. We check the standard accounts for JitoSOL, USDC, USDT, RAY, JUP, mSOL, BONK, PYUSD and TRUMP. This is a partial check. The report below stays separate.</p>
 <form id="pairForm">
 <label>Public wallet address<input id="pairWallet" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste a Solana address" required></label>
 <label>What to check<select id="assetChoice"><option value="quick">9 tokens at once</option><option value="both">JitoSOL + USDC</option><option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</option><option value="J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn">JitoSOL</option><option value="other">Another token…</option></select></label>
 <label id="customMint" hidden>Token mint address<input id="pairMint" placeholder="Paste the token’s mint address" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></label>
 <small>PublicNode receives the public addresses. CoinGecko receives a SOL price request only. Never enter a recovery phrase or private key.</small>
-<div class="pairButtons"><button type="submit">Check deposits</button><button type="button" id="pairExample">Try public example</button></div>
+<div class="pairButtons"><button type="submit">Check deposits</button><button type="button" id="pairExample">Try public example</button><button type="button" id="clearQuick" hidden>Clear quick check</button></div>
 </form>
 <div id="pairResult" role="status" aria-live="polite" tabindex="-1"></div>
 </details>
+<p id="separateReport" hidden></p>
 <section class="inputbox"><div class="sourcebar"><div><strong id="source">No snapshot open</strong><small id="recorded" aria-live="polite"></small></div><details id="choose"><summary>Open snapshot</summary><div class="menu">
 <form id="scan" hidden><label for="address">Solana public address</label><div class="fieldrow"><input id="address" type="text" autocorrect="off" autocapitalize="none" aria-describedby="privacy scanStatus" autocomplete="off" spellcheck="false" required><button>Check</button></div>
 <small id="privacy">Use a public address only. Never enter a private key or recovery phrase. This service sends it to Solana mainnet. CoinGecko receives only a price request. No wallet connection or signature is needed.</small><p id="scanStatus" role="status"></p></form>
@@ -38,11 +39,12 @@
 </div></details></div><button id="liveExample" type="button" hidden>Check the example wallet live</button><div id="notice" role="status"></div><button id="retryExample" type="button" hidden>Retry saved example</button></section>
 <div id="report" hidden>
 <div class="cards"><section class="balance"><h2>SOL in empty accounts</h2><div class="amount" id="amount"></div><div id="under"></div><a id="sourceLink" href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer" hidden>Data provided by CoinGecko</a><div class="balancefoot"><span id="count"></span><a href="#accounts">See accounts</a></div></section>
-<section class="decision"><h2>Is it worth reviewing?</h2><small id="grossLabel" hidden>All empty accounts, before costs</small><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><div id="presets" role="group" aria-label="Try a minimum for the saved week" hidden>
+<section class="decision" id="five-or-six"><h2>Is it worth reviewing?</h2><small id="grossLabel" hidden>All empty accounts, before costs</small><label for="threshold">My minimum value</label><div class="threshold"><span id="unit"></span><input aria-describedby="unit" id="threshold" type="number" min="0" step="any" inputmode="decimal"></div><div id="presets" role="group" aria-label="Try a minimum for the saved week" hidden>
   <span>Try</span>
   <button type="button" aria-controls="threshold frequency chart"></button>
   <button type="button" aria-controls="threshold frequency chart"></button>
-</div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small></section></div>
+</div><p id="comparison" aria-live="polite"></p><small id="frequency" aria-live="polite"></small>
+<div class="countHint" id="countHint" aria-live="polite"></div></section></div>
 <details id="coverage" hidden>
   <summary id="scopeTitle">What does the 9-token check leave out?</summary>
   <div class="scopeBody">
@@ -123,4 +125,4 @@
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs?v=live5"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=count6"></script></body></html>

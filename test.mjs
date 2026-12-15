@@ -870,3 +870,52 @@ test("a five-minute cache cannot extend a 59-minute-old quote",async()=>{
   assert.notEqual(await read("vnd"),initial);
   assert.equal(calls,2);
 });
+
+import {depositCount} from "./demo/core.mjs";
+
+test("one unchanged wallet, two prices and different minimum counts",()=>{
+  const amounts=inspect(example).empty.map(x=>x.lamports);
+  assert.equal(depositCount(amounts,example.market.spot.vnd,15000).count,5);
+  assert.equal(depositCount(amounts,1454865,15000).count,6);
+  assert.equal(depositCount(amounts,example.market.spot.vnd,20000).count,null);
+  assert.equal(depositCount(amounts,example.market.spot.vnd,0).count,0);
+});
+
+test("minimum count uses raw amounts and keeps the evidence order",()=>{
+  const amounts=Object.freeze([1,0,1000000000,10]);
+  assert.equal(depositCount(amounts,1,1).count,1);
+  assert.equal(depositCount(amounts,1,1.000000001).count,2);
+  assert.equal(depositCount(amounts,1,1.000000011).count,3);
+  assert.equal(depositCount(amounts,1,1.000000012).count,null);
+  assert.equal(depositCount([Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER],1,18014398).covered,18014398509481982n);
+  assert.equal(depositCount([],3,1).count,null);
+  assert.equal(depositCount([3],2,0.000000006).count,1);
+  assert.equal(depositCount([3],2,0.00000000601).count,null);
+  for(const v of [-1,1.2,NaN,Infinity,"19",Number.MAX_SAFE_INTEGER+1])
+    assert.equal(depositCount([v],1,1),null);
+  for(const v of [-1,Infinity,NaN,null,undefined]) {
+    assert.equal(depositCount([1],v,1),null);
+    assert.equal(depositCount([1],1,v),null);
+  }
+});
+
+test("small uneven deposits match enumeration of every subset",()=>{
+  let cases=0;
+  for(let x=0;x<256;x++){
+    const a=Array.from({length:4},(_,i)=>(x>>(2*i))&3);
+    const totals=[0,0,0,0,0];
+    for(let mask=0;mask<16;mask++){
+      const sub=a.filter((_,i)=>mask&(1<<i));
+      totals[sub.length]=Math.max(totals[sub.length],sub.reduce((s,v)=>s+v,0));
+    }
+    for(const price of [250000000,1250000000,2000000000]) for(let k=0;k<=32;k++){
+      const trial=depositCount(a,price,k/4);
+      const best=totals.findIndex(x=>4*x*price>=k*1e9);
+      assert.equal(trial.count,best<0?null:best);
+      assert.equal(trial.covered,BigInt(totals[best<0?4:best]));
+      assert.equal(trial.smaller,best>0?BigInt(totals[best-1]):null);
+      cases++;
+    }
+  }
+  assert.equal(cases,25344);
+});

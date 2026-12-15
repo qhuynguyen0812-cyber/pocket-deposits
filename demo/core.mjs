@@ -490,3 +490,20 @@ export function quickPrices(read, clock = () => Date.now()) {
     return entry.promise;
   };
 }
+
+// Minimum cardinality among empty deposits, before costs. For a given count,
+// the largest balances always maximise the sum. Keep the source order intact.
+export function depositCount(balances, rate, minimum) {
+  const required=neededLamports(rate, minimum);
+  if(required===null || !Array.isArray(balances) ||
+      balances.some(v=>!Number.isSafeInteger(v)||v<0)) return null;
+  const amounts=balances.slice().sort((a,b)=>b-a);
+  let total=0n, smaller=null, count=0;
+  for (const amount of amounts) {
+    if(total>=required) break;
+    smaller=total;
+    total+=BigInt(amount);
+    count++;
+  }
+  return {count:total>=required?count:null, covered:total, smaller:total>=required?smaller:null, required};
+}

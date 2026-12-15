@@ -213,3 +213,11 @@ h1{ text-wrap:balance }
 #verifyGroup #verifyValue:not(:empty) { border-top:1px solid #c3d1bf; margin-top:12px; padding-top:12px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 #verifyValue p { margin:3px 0; }
 #verifyGroup #verifyPrice { margin-top:8px; background:white; color:#174636; }
+
+.countHint:not(:empty){border-left:3px solid #d19932;margin-top:10px;padding:6px 10px;background:#fff6df;color:#18362e;text-align:left;overflow-wrap:anywhere}
+.countHint strong,.countHint small{display:block;line-height:1.45}
+.countHint strong{font-size:15px}
+.countHint small{font-size:14px;margin-top:3px}
+#separateReport{margin:20px 0 8px;padding:12px 14px;border-top:2px solid #285b49;background:#e8eee2;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+#clearQuick{background:#fffef8;color:#18362e}
+#clearQuick[hidden],#separateReport[hidden]{display:none}
