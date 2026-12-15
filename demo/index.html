@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<link rel="modulepreload" href="core.mjs?v=week7">
+<link rel="modulepreload" href="core.mjs?v=scope8">
 <link rel="preload" href="sample.json" as="fetch" crossorigin="anonymous">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=week7"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=scope8"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Selling a token can leave SOL in the account that held it. Check without connecting a wallet or moving funds.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
@@ -16,18 +16,25 @@
 </aside>
 <div class="tryRow">
 <button id="tryJito" type="button" aria-controls="pair">Try a live example</button>
-<small>Check nine tokens from the example wallet with prices from CoinGecko. <a id="allExample" href="#verifyGroup" hidden>Recheck all 41 recorded accounts instead</a></small>
+<small>Check nine tokens from the example wallet with prices from CoinGecko. <a href="#expand" id="openExpand">Compare 9 vs 13 tokens</a> · <a id="allExample" href="#verifyGroup" hidden>Recheck all 41 recorded accounts instead</a></small>
 </div>
 <details id="pair">
-<summary>Check your wallet · 9 tokens</summary>
+<summary>Check your wallet · 9 tokens or add your own</summary>
 <p>Paste the public address shown under Receive in your Solana wallet. We check the standard accounts for JitoSOL, USDC, USDT, RAY, JUP, mSOL, BONK, PYUSD and TRUMP. This is a partial check. The report below stays separate.</p>
 <form id="pairForm">
 <label>Public wallet address<input id="pairWallet" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste a Solana address" required></label>
-<label>What to check<select id="assetChoice"><option value="quick">9 tokens at once</option><option value="both">JitoSOL + USDC</option><option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</option><option value="J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn">JitoSOL</option><option value="other">Another token…</option></select></label>
+<label>What to check<select id="assetChoice"><option value="quick">9 tokens at once</option><option value="expanded">9 + my tokens</option><option value="both">JitoSOL + USDC</option><option value="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</option><option value="J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn">JitoSOL</option><option value="other">Another token…</option></select></label>
+<div id="expandList" hidden>
+<label for="extraKeys">Extra token addresses · 1 to 30</label>
+<small id="extraHelp">Copy the mint address from each token’s details. Use one per line. Skip the nine above. Never paste secret words or keys.</small>
+<textarea id="extraKeys" rows="4" maxlength="2400" aria-describedby="extraHelp" wrap="soft" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="One public token mint per line"></textarea>
+</div>
 <label id="customMint" hidden>Token mint address<input id="pairMint" placeholder="Paste the token’s mint address" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></label>
 <small>PublicNode receives the public addresses. CoinGecko receives a SOL price request only. Never enter a recovery phrase or private key.</small>
 <div class="pairButtons"><button type="submit">Check deposits</button><button type="button" id="pairExample">Try public example</button><button type="button" id="clearQuick" hidden>Clear quick check</button></div>
 </form>
+<div id="expand"><button type="button" id="loadFour">Compare 9 vs 13 tokens</button>
+<small>Loads the public example wallet and four extra tokens from its saved report. Review the list, then select Check deposits.</small></div>
 <div id="pairResult" role="status" aria-live="polite" tabindex="-1"></div>
 </details>
 <p id="separateReport" hidden></p>
@@ -148,4 +155,4 @@
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs?v=week7"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=scope8"></script></body></html>

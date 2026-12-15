@@ -1,4 +1,4 @@
-import {weeklyCounts, depositCount, liveValue, currentSpot, recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=week7";
+import {extraMints, weeklyCounts, depositCount, liveValue, currentSpot, recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=scope8";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -843,7 +843,7 @@ const pairOut=$("pairResult");
 let pairExpiry;
 function updateBoundary(){
   const entered=$("pairWallet").value.trim();
-  const active=!!entered || !!$("pairMint").value.trim() || !!pairOut.textContent;
+  const active=!!entered || !!$("pairMint").value.trim() || !!$("extraKeys").value.trim() || !!pairOut.textContent;
   $("clearQuick").hidden=!active;
   $("separateReport").hidden=!(active && data);
   if(active && data) $("separateReport").textContent=entered===data.owner
@@ -851,7 +851,7 @@ function updateBoundary(){
     : "Separate report · Figures below are for "+short(data.owner)+". They are independent of your quick check.";
 }
 $("clearQuick").onclick=()=>{
-  $("pairWallet").value=$("pairMint").value="";
+  $("pairWallet").value=$("pairMint").value=$("extraKeys").value="";
   $("assetChoice").value="quick";
   invalidatePair();
   $("pairWallet").focus();
@@ -861,6 +861,9 @@ function invalidatePair(){
   pairVersion++;currencyRequest++;loadWeek=null;
   pairRead=pairPrice=null;pairOut.replaceChildren();
   updateBoundary();
+  const expanded=$("assetChoice").value==="expanded";
+  $("pairExample").hidden=expanded;
+  $("expandList").hidden=!expanded;$("extraKeys").required=expanded;
   const custom=$("assetChoice").value==="other";
   $("customMint").hidden=!custom;$("pairMint").required=custom;
   $("tryJito").disabled=false;
@@ -893,12 +896,19 @@ function liveMinimum(value) {
   const verdict=el("strong",""), history=el("span","");
   const countHint=el("div","");
   countHint.className="countHint";
-  output.append(verdict,history,countHint);
+  const comparison=el("p","");
+  comparison.id="scopeChange";
+  const extras=pairRead.rows.some(r=>r.extra);
+  comparison.hidden=!extras;
+  const basic=pairRead.rows.slice(0,9).reduce((sum,r)=>r.kind==="empty"?sum+BigInt(r.lamports):sum,0n);
+  const base=extras?marketValue(pairPrice,code,basic):null;
+  output.append(verdict,comparison,history,countHint);
   function update(){
     const floor=input.valueAsNumber;
     const valid=Number.isFinite(floor) && floor>=0;
     input.setAttribute("aria-invalid",String(!valid));
     history.textContent="";
+    comparison.textContent="";
     describeCount(countHint,pairRead.rows.filter(r=>r.kind==="empty").map(r=>r.lamports),value.rate,floor);
     if(!valid){
       verdict.textContent="Enter a minimum of zero or more.";
@@ -906,6 +916,11 @@ function liveMinimum(value) {
     }
     liveFloors.set(code,input.value);
     const order=compareQuote(value.exact,floor);
+    if(base){
+      const change=order<0?"Both totals fall short.":compareQuote(base.exact,floor)<0
+        ?"Only the wider check reaches your minimum.":"Both totals reach your minimum.";
+      comparison.textContent="First 9 tokens · "+money(base.value)+". All "+pairRead.rows.length+" · "+money(value.value)+". "+change+" Both use the same price before costs.";
+    }
     verdict.textContent=order<0?"Below your minimum":order===0?"Exactly at your minimum":"Above your minimum";
     const rounded=order!==0 && money(value.value)===money(floor)
       ? " The displayed amounts round to the same number. The check uses the unrounded price." : "";
@@ -920,7 +935,14 @@ function liveMinimum(value) {
   };
   update();
   label.append(input);
-  group.append(label,output);
+  group.append(label);
+  if(extras){
+    const trial=el("button","Try "+money(code==="vnd"?15000:0.50));
+    trial.type="button";trial.id="higherFloor";
+    trial.onclick=()=>{input.value=code==="vnd"?"15000":"0.50";input.oninput();};
+    group.append(trial);
+  }
+  group.append(output);
   pairOut.append(group);
 }
 // A suspended tab can skip a timer. Check again on return and before using a minimum.
@@ -973,12 +995,25 @@ function retryPrices(){
   };
   pairOut.append(retry);
 }
-function displayComparison({rows,slot,total}){
-  const quick=rows.length===9;
+function displayComparison({rows,slot,total,endSlot=slot}){
+  const quick=rows.length>=9;
+  const extra=rows.filter(row=>row.extra);
   const gross=rows.filter(row=>row.kind==="empty").length;
   pairOut.replaceChildren(el("strong",gross
     ? sol(total)+" SOL in "+gross+" empty "+(gross===1?"account":"accounts")
     : "No confirmed empty accounts in this check"));
+  if(extra.length){
+    const plus=extra.filter(r=>r.kind==="empty");
+    const delta=plus.reduce((n,row)=>n+BigInt(row.lamports),0n);
+    const panel=el("div","");panel.id="tokenDelta";
+    for(const [label,n,amount] of [["First 9 tokens",gross-plus.length,total-delta],["All "+rows.length+" selected",gross,total]]){
+      const card=el("div","");
+      card.append(el("span",label),el("b",sol(amount)+" SOL"),el("span",n+" empty "+(n===1?"account":"accounts")));
+      panel.append(card);
+    }
+    panel.append(el("p","Adding "+extra.length+" token"+(extra.length===1?"":"s")+" found "+sol(delta)+" more SOL. "+(endSlot===slot?"All reads at slot "+slot+".":"Finalized slots "+slot+"–"+endSlot+". The balances may change between reads.")));
+    pairOut.append(panel);
+  }
   if(gross){
     const value=priceForPair(total);
     pairOut.append(el("div",value
@@ -991,9 +1026,9 @@ function displayComparison({rows,slot,total}){
     if(pairPrice && (!value || (quick && !value.points.length)))retryPrices();
   }
   if(quick){
-    pairOut.append(el("small","9 standard addresses checked for "+short($("pairWallet").value.trim())+
+    pairOut.append(el("small",rows.length+" standard addresses checked for "+short($("pairWallet").value.trim())+
       ". Other tokens and nonstandard accounts are outside this check."));
-    if(coverage && data.owner===$("pairWallet").value.trim()){
+    if(!extra.length && coverage && data.owner===$("pairWallet").value.trim()){
       const jump=el("a","Compare coverage on the recorded snapshot ↓");
       jump.href="#coverage";jump.onclick=focusCoverage;
       pairOut.append(jump);
@@ -1005,10 +1040,11 @@ function displayComparison({rows,slot,total}){
     const box=el("div","");
     box.className="tokenCheck";
     const quantity=tokenQuantity(row.mint,row.units);
-    const link=el("a",quantity||row.name);
+    const link=el("a",row.extra?"Added · "+row.name:quantity||row.name);
+    if(row.extra){link.className="extraLink";link.title=row.mint;}
     link.href="https://explorer.solana.com/address/"+row.key;
     link.target="_blank";link.rel="noreferrer";
-    link.setAttribute("aria-label",(quantity||row.name)+" · View associated address on Solana Explorer");
+    link.setAttribute("aria-label",(row.extra?row.mint:quantity||row.name)+" · View associated address on Solana Explorer");
     const note=row.kind==="empty"?"Included · "+sol(row.lamports)+" SOL":
       row.kind==="missing"?"No standard account":
       row.kind==="occupied"?"Excluded · still holds tokens":row.why;
@@ -1018,7 +1054,7 @@ function displayComparison({rows,slot,total}){
   if(quick){
     const missing=rows.filter(r=>r.kind==="missing").map(r=>r.name);
     if(missing.length)pairOut.append(el("p","No standard account found for "+missing.join(", ")+"."));
-    pairOut.append(el("small","Finalized slot "+slot+" · No funds moved. Other accounts need a separate check."));
+    pairOut.append(el("small",(extra.length?"Partial check":"Finalized slot "+slot)+" · No funds moved. Other accounts need a separate check."));
   }else pairOut.append(el("small","Wallet "+short($("pairWallet").value.trim())+" · Finalized slot "+slot+" · Two standard accounts only."));
 }
 function displayPair(){
@@ -1052,14 +1088,42 @@ function displayPair(){
 }
 $("currency").addEventListener("change",()=>loadWeek ? showCurrencyWeek() : displayPair());
 const exampleOwner="4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF";
+// These four mints explain the gap in the December example. No balance is assumed.
+const four=[
+  "Csxsui6QX5ueyKYuyDLFnzY1Aew3ubv3fHjcWDRnaeLY",
+  "8QSpWE3T8veiutiUgWd3nRArGnANcd5LxevoP5vb9anT",
+  "3ZjHcJKyEqFbdTqeFGhFL2P7oLAMPc7XasT5UG64VgMm",
+  "PhUsd11YkbjSaWjFncfAAmatntsjx3MgDR9B6g1ks3A"
+];
+function loadExtras(){
+  $("pair").open=true;
+  const current=$("pairWallet").value.trim();
+  if ((current && current!==exampleOwner) || $("pairMint").value.trim() ||
+      ($("extraKeys").value.trim() && $("extraKeys").value!==four.join("\n"))){
+    invalidatePair();
+    pairOut.textContent="Your entries are still here. Clear quick check before loading the example.";
+    $("clearQuick").focus();
+    return;
+  }
+  $("pairWallet").value=exampleOwner;
+  $("assetChoice").value="expanded";
+  $("extraKeys").value=four.join("\n");
+  invalidatePair();
+  $("pairForm").scrollIntoView({block:"center"});
+  $("pairForm").querySelector('button[type="submit"]').focus({preventScroll:true});
+}
+$("loadFour").onclick=loadExtras;
+$("openExpand").onclick=e=>{e.preventDefault();loadExtras();};
+if(location.hash==="#expand")loadExtras();
+window.addEventListener("hashchange",()=>{if(location.hash==="#expand")loadExtras();});
 $("tryJito").onclick=()=>{
   $("pair").open=true;
   // Never replace a visitor's own input with the public example.
   const entered=$("pairWallet").value.trim();
-  if((entered && entered!==exampleOwner) || $("pairMint").value.trim()){
+  if((entered && entered!==exampleOwner) || $("pairMint").value.trim() || $("extraKeys").value.trim()){
     invalidatePair();
-    pairOut.textContent="Your address is still in the form. Select Try public example to replace it with the public wallet.";
-    $("pairExample").focus();
+    pairOut.textContent="Your entries are still in the form. Clear quick check before loading the example.";
+    ($("pairExample").hidden?$("clearQuick"):$("pairExample")).focus();
     return;
   }
   $("assetChoice").value="quick";
@@ -1068,6 +1132,8 @@ $("tryJito").onclick=()=>{
   pairOut.scrollIntoView({block:"center"});
 };
 $("pairExample").onclick=()=>{
+  if($("assetChoice").value==="expanded"){loadExtras();return;}
+  $("extraKeys").value="";
   $("pairWallet").value=exampleOwner;
   $("assetChoice").value=$("assetChoice").value==="quick"?"quick":"both";$("pairMint").value="";
   invalidatePair();$("pairForm").requestSubmit();
@@ -1077,7 +1143,9 @@ $("pairForm").onsubmit=async e=>{
   const id=pairVersion,owner=$("pairWallet").value.trim();
   const mint=$("assetChoice").value==="other"?$("pairMint").value.trim():$("assetChoice").value;
   const both=mint==="both" && $("assetChoice").value==="both";
-  const quick=$("assetChoice").value==="quick";
+  const expanded=$("assetChoice").value==="expanded";
+  const quick=expanded||$("assetChoice").value==="quick";
+  let additions=[];
   if(!address(owner)||(!both && !quick && (!address(mint)||owner===mint))){
     if(!address(owner))$("pairWallet").value="";
     if(!address(mint))$("pairMint").value="";
@@ -1085,11 +1153,25 @@ $("pairForm").onsubmit=async e=>{
     pairOut.textContent=quick||both?"Use only a public Solana wallet address.":"Use a public wallet address and a different token mint address.";
     return;
   }
+  if(expanded){
+    try{additions=extraMints($("extraKeys").value,owner);}
+    catch(err){
+      pairOut.textContent=err.message==="repeat"?"A token is listed twice or already in the first nine. Remove the duplicate.":
+        err.message==="limit"?"Add up to 30 tokens at a time.":
+        "Use only valid public token mint addresses, one per line. Nothing was sent.";
+      if(err.message==="list")$("extraKeys").value="";
+      $("extraKeys").focus();return;
+    }
+  }
   $("tryJito").disabled=true;
+  const readGroup=async(method,params)=>{
+    if(id!==pairVersion)throw Error("stopped");
+    return rpc(method,params);
+  };
   $("pairForm").querySelectorAll("button:not(#clearQuick)").forEach(b=>b.disabled=true);
-  pairOut.textContent=quick?"Checking nine accounts together…":both?"Checking two accounts at the same slot…":"Checking one account on Solana mainnet…";
+  pairOut.textContent=expanded?"Checking "+(9+additions.length)+" tokens in groups…":quick?"Checking nine accounts together…":both?"Checking two accounts at the same slot…":"Checking one account on Solana mainnet…";
   try{
-    const result=quick?await quickCheck(owner,rpc):both?await compareDeposits(owner,rpc):await checkDeposit(owner,mint,rpc);
+    const result=quick?await quickCheck(owner,readGroup,additions):both?await compareDeposits(owner,rpc):await checkDeposit(owner,mint,rpc);
     if(id!==pairVersion)return;
     pairRead=result;displayPair();updateBoundary();
     if(quick && ($("pairForm").contains(document.activeElement) || document.activeElement===document.body)){
@@ -1108,7 +1190,7 @@ $("pairForm").onsubmit=async e=>{
     if(id!==pairVersion)return;
     pairOut.textContent=err.message==="wallet"?"Enter a personal wallet address active on mainnet.":
       err.message==="mint"?"The token mint could not be confirmed. Check its address.":
-      "Could not verify this deposit. Try again later.";
+      expanded?"Could not verify every group. No total shown. Check the addresses or try again later.":"Could not verify this deposit. Try again later.";
     if(!err.message?.match(/^(mint|wallet)$/) && !$("why-zero").hidden){
       const link=el("a","See the saved example instead");link.href="#why-zero";
       pairOut.append(el("br",""),link);

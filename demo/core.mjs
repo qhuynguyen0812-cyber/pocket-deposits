@@ -361,13 +361,28 @@ export async function coverageOf(snapshot) {
   return {report,accounts,outside};
 }
 
-// One read for the owner and nine associated accounts. Owner and mint
+// Extra mints need a mint record plus two candidate addresses apiece.
+// The public RPC takes ten keys. Recheck the wallet with each set of up to three triples.
+export function extraMints(text,owner) {
+  if (typeof text!=="string" || text.length>2400) throw Error("list");
+  const items=text.trim().split(/[\s,]+/);
+  if(items.length>30) throw Error("limit");
+  if(items.some(m=>!address(m)||m===owner||m===SYSTEM||PROGRAMS.includes(m))) throw Error("list");
+  if(new Set(items).size!==items.length||shortlist.some(([mint])=>items.includes(mint))) throw Error("repeat");
+  return items;
+}
+
+// First read the nine standard addresses. In each subsequent batch, owner and mint
 // metadata are checked before classification, including the Token-2022 row.
-export async function quickCheck(owner,read) {
+export async function quickCheck(owner,read,extras=[]) {
   if (!address(owner) || shortlist.some(([mint])=>mint===owner) ||
       owner===SYSTEM || !onCurve(keyBytes(owner))) throw Error("wallet");
+  if (!Array.isArray(extras) || extras.length>30 || extras.some(m=>!address(m))) throw Error("list");
+  const mints=extras.length?extraMints(extras.join(" "),owner):[];
   const keys=await standardKeys(owner);
-  if (new Set([owner,...keys]).size!==10) throw Error("address");
+  const candidates=await Promise.all(mints.map(m=>Promise.all(PROGRAMS.map(p=>associatedKey(owner,m,p)))));
+  const query=[owner,...keys,...mints.flatMap((m,i)=>[m,...candidates[i]])];
+  if(new Set(query).size!==query.length) throw Error("address");
   if (await read("getGenesisHash",[])!==GENESIS) throw Error("network");
   const reply=await read("getMultipleAccounts",[[owner,...keys],{encoding:"jsonParsed",commitment:"finalized"}]);
   const slot=reply?.context?.slot;
@@ -385,7 +400,30 @@ export async function quickCheck(owner,read) {
     return {key,mint,name,kind,why,units:info.tokenAmount.amount,
       lamports:kind==="empty"?account.lamports:null};
   });
-  return {slot,rows,total:rows.reduce((sum,r)=>r.kind==="empty"?sum+BigInt(r.lamports):sum,0n)};
+  let endSlot=slot;
+  for(let base=0;base<mints.length;base+=3){
+    const batch=[owner,...query.slice(10+base*3,10+base*3+9)];
+    const next=await read("getMultipleAccounts",[batch,{encoding:"jsonParsed",commitment:"finalized",minContextSlot:endSlot}]);
+    const n=next?.context?.slot;
+    if (!Number.isSafeInteger(n) || n<endSlot || !Array.isArray(next.value) ||
+        next.value.length!==batch.length) throw Error("incomplete");
+    if (!ordinaryWallet(owner,next.value[0])) throw Error("wallet");
+    endSlot=n;
+    for(let i=base;i<Math.min(base+3,mints.length);i++){
+      const mint=mints[i], at=1+(i-base)*3;
+      const [asset,...accounts]=next.value.slice(at,at+3);
+      const row=depositAt(owner,mint,candidates[i],asset,accounts,n);
+      if (row.kind!=="missing"){
+        const info=asset.data.parsed.info;
+        const token=accounts[PROGRAMS.indexOf(asset.owner)].data.parsed;
+        if (token.type!=="account" || !validUnits(row.units) || !Number.isInteger(info.decimals) ||
+            info.decimals<0 || info.decimals>255 || info.decimals!==token.info.tokenAmount.decimals) throw Error("incomplete");
+      }
+      rows.push({...row,mint,extra:true,name:mint.slice(0,6)+"…"+mint.slice(-5)});
+    }
+  }
+  const total=rows.reduce((sum,r)=>r.kind==="empty"?sum+BigInt(r.lamports):sum,0n);
+  return mints.length?{slot,endSlot,rows,total}:{slot,rows,total};
 }
 
 // Read one wallet and up to two associated accounts at one finalized slot.

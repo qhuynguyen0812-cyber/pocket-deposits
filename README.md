@@ -1,8 +1,20 @@
 # Pocket Deposits
 
-**[Why five deposits became six](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#weekCount)** · **[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Recheck 41 addresses on Solana](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup) · [Run a full scan locally](#find-accounts-for-a-wallet)
+**[Compare 9 vs 13 tokens live](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#expand)** · [Why five deposits became six](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#weekCount) · **[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Recheck 41 addresses on Solana](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup) · [Run a full scan locally](#find-accounts-for-a-wallet)
 
 Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
+
+## Does a wider check change the answer?
+
+[Open the comparison](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#expand). No lookup runs until you choose **Check deposits**. We prefill the four mints that explained the gap between the nine-token check and the saved report on 11 December. This is a way to revisit known tokens. It cannot discover forgotten token names.
+
+1. Review the public wallet and the four extra mint addresses. Select **Check deposits**. Both boxes share the same first nine readings.
+2. With VND selected, press **Try 15,000 ₫**. See whether the extra addresses change the result at one CoinGecko price. Change the minimum to test another amount. The comparison uses the unrounded values before fees.
+3. Select **Clear quick check**. For your own check, choose **9 + my tokens** and add up to 30 distinct public token mint addresses, one per line. The initial nine are included automatically. Keep keys and recovery phrases private.
+
+On 15 December the live check found two eligible accounts holding **0.00407856 SOL** among nine tokens. Adding the four known tokens found **0.00815712 SOL** more. The larger set reached 15,000 ₫ at the observed price, while the smaller set fell short. These amounts describe existing account balances. No funds move. Results may change. [Check the arithmetic offline](extended.test.mjs).
+
+PublicNode receives the wallet, the first nine associated addresses and, for each added token, the mint and both possible associated addresses. Each subsequent group contains the wallet and up to three extra tokens. The example used finalized slots 481880926 through 481880968. Reads can span multiple slots. The app sets a lower slot bound on each request, rechecks the wallet and refuses a combined result if a group fails. A missing standard account contributes zero. Other token accounts remain outside this comparison. CoinGecko receives a price request without the wallet. Full discovery still runs locally.
 
 ## Can the answer change in an hour?
 
@@ -27,7 +39,7 @@ Hold the six equal deposits fixed at 0.00203928 SOL each to isolate the effect o
 
 The count is a comparison before costs. It never selects or closes accounts. For unequal balances the largest *k* deposits have the greatest possible total for that count. Sum in whole lamports until the first count that meets the unrounded minimum. No smaller subset can reach it. The app also shows the shortfall with one fewer. Run `node --test test.mjs` to compare with exhaustive subset enumeration in 25,344 small examples.
 
-The saved report, a recheck of its addresses and a live quick check each use their own account set and price. **Clear quick check** removes the typed wallet, custom mint and result from the form. It cannot undo a request already sent. The quick check covers up to nine standard accounts. Discovering other accounts requires the local scan below.
+The saved report, a recheck of its addresses and a live quick check each use their own account set and price. **Clear quick check** removes the typed wallet, custom mint and result from the form. It cannot undo a request already sent. The default quick check covers nine standard addresses. The expanded check covers up to 39. Discovering other accounts requires the local scan below.
 
 ## Can a quick check change the answer?
 
@@ -143,7 +155,7 @@ The address comes from the [Solana Foundation RPC documentation](https://github.
 
 For a contrasting live example, paste `83astBRguLMdt2h5U1Tpdq5tjFoJ6noeGwaY3mDLVcri` from the [Solana getBalance example](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getbalance.mdx). On 12 December the scan found one classic account at slot 480583660 and no Token-2022 accounts at slot 480583662. No deposit met the criteria. A complete read with zero qualifying accounts replaces the previous result. A failed or partial read keeps it.
 
-Run `node --test test.mjs lesson.test.mjs snapshot.test.mjs coverage.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
+Run `node --test test.mjs lesson.test.mjs snapshot.test.mjs coverage.test.mjs extended.test.mjs` (Node 22+) for the offline checks. Run `python verify_sample.py` for a fresh binary cross-check of the bundled addresses, balances, raw token units and closure authority against mainnet. This latter comparison can fail if the public accounts have changed. To capture today's state without overwriting the published example run `python capture.py --out fresh.json`.
 
 Built during the December 2026 Long Tail hackathon. AI assistance was used for research, implementation, testing and demo preparation.
 
