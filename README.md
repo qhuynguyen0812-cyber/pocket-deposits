@@ -40,14 +40,20 @@ Open **Choose accounts to set aside** to try a different combination. The previe
 
 A minimum counts when the value equals it, even when a floating-point calculation would put it just below. For example, at an illustrative 1,562,500 VND per SOL, 0.0096 SOL reaches 15,000 VND exactly. One lamport less misses the minimum even if both amounts display as 15,000 VND. The comparison uses whole lamports and the decimal form of the price and minimum after JavaScript parses them. It cannot recover digits already lost during parsing.
 
-### Check two tokens on your phone
+### Check nine tokens from your phone
 
-Choose **Try a live example**. One finalized Solana read checks the public wallet's standard JitoSOL and USDC accounts together. Each token balance links to its account on Explorer. Compare the exact quantities and see which deposits count. The example can change as the owner uses the wallet. The dated report below it stays separate.
+Choose **Try a live example** or open **Check your wallet · 9 tokens** and paste a public Solana address. No install, wallet permission or key is needed. The browser reads nine standard token addresses and the wallet in **one finalized account query**. It lists deposits first, then accounts that still hold tokens. Missing accounts stay distinct from accounts with a zero balance.
 
-To try your own public address, open **Check a wallet for one or two tokens**. Keep both tokens, pick one, or use **Another token…** for a mint address. Change VND, USD or EUR to see the value before fees. A price outage leaves the SOL result visible. If the network is unavailable, the saved example still works. This check covers only the standard associated accounts you chose. Run the full scan below to discover additional accounts.
+**Why can the live example show two when the saved example shows six?** On the same recorded wallet at slot 480069613, the nine addresses cover two empty accounts (JitoSOL and TRUMP), two accounts with tokens (USDC and RAY) and five absent addresses. Their empty deposits total **0.00407856 SOL**. The saved report checks all 41 recorded accounts and finds four more empty deposits. Live values can change. Run the full scan below to discover other tokens and additional accounts for the same mint.
+
+If deposits qualify, a [CoinGecko](https://www.coingecko.com/en/coins/solana) price converts their SOL balance. A seven-day comparison holds that SOL amount constant and counts how often its value met a small example minimum in the selected currency. Missing chart data leaves the spot value visible. Missing prices leave the SOL amount visible. Changing currency updates the conversion. Run the check again to load the week in that currency.
+
+The nine mint addresses are pinned in [core.mjs](demo/core.mjs) from the [CoinGecko Solana token list](https://tokens.coingecko.com/solana/all.json). Their decimals and owning programs were checked at finalized slot 481661475. The list uses the exact address because multiple tokens share a ticker. The browser derives the nine associated addresses locally and sends them with the wallet address to PublicNode after checking mainnet. CoinGecko receives only SOL price requests. Any mismatch in mint, decimals, token program or owner stops the report.
+
+For a narrower check, select **JitoSOL + USDC**, pick just one, or choose **Another token…** and enter a mint address. The two-token mode reads both standard accounts and links to Solana Explorer. The dated report stays separate.
 
 <details>
-<summary>What leaves the browser during a live check?</summary>
+<summary>How does the one- or two-token lookup work?</summary>
 
 The browser derives both possible addresses locally using the [Associated Token Program's seed order](https://github.com/solana-program/associated-token-account/blob/main/interface/src/address.rs) and the [Solana PDA algorithm](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/core/pda/pda-derivation.mdx). After checking the mainnet genesis, it sends the wallet and, for each token, the mint and both candidate addresses to PublicNode in [one finalized read](https://github.com/solana-foundation/solana-com/blob/main/apps/docs/content/docs/en/rpc/http/getmultipleaccounts.mdx). The mint's program selects the relevant candidate. The two-token check reads seven addresses in the same slot. A missing account is shown separately. A truncated reply produces no total. Only accounts confirmed empty with suitable authority and layout enter the sum. Only an eligible balance triggers a SOL price request to CoinGecko. A failed price request leaves the SOL amount visible.
 

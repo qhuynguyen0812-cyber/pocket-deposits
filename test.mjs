@@ -635,3 +635,102 @@ test("cost ceilings agree with all 64 selections, three currencies and both exam
     }
   }
 });
+
+// Nine standard addresses, derived locally from the fixed mint list.
+import {quickCheck} from "./demo/core.mjs";
+function nineFixture(){
+  const rows=example.groups.flatMap(g=>g.rows);
+  const calls=[];
+  let slots;
+  async function read(method,params){
+    calls.push(method);
+    if(method==="getGenesisHash")return example.genesis;
+    assert.equal(method,"getMultipleAccounts");
+    const [keys,opts]=params;
+    assert.equal(keys[0],example.owner);
+    assert.equal(new Set(keys).size,10);
+    assert.deepEqual(opts,{encoding:"jsonParsed",commitment:"finalized"});
+    const accounts=keys.slice(1).map(key=>rows.find(row=>row.pubkey===key)?.account??null);
+    slots={context:{slot:480069613},value:structuredClone([example.ownerRead.value,...accounts])};
+    return slots;
+  }
+  return {calls,read,get reply(){return slots;}};
+}
+test("Nine-token check on the recorded wallet has narrower coverage than the full snapshot",async()=>{
+  const fixture=nineFixture();
+  const out=await quickCheck(example.owner,fixture.read);
+  assert.deepEqual(fixture.calls,["getGenesisHash","getMultipleAccounts"]);
+  assert.equal(out.slot,480069613);
+  assert.equal(out.total,4078560n);
+  assert.equal(out.rows.length,9);
+  assert.deepEqual(out.rows.filter(r=>r.kind==="empty").map(r=>r.name),["JitoSOL","TRUMP"]);
+  assert.equal(out.rows.filter(r=>r.kind==="missing").length,5);
+  assert.equal(out.rows[1].kind,"occupied");
+  assert.equal(out.rows[1].units,"1");
+  assert.equal(inspect(example).empty.length,6);
+});
+test("No account in the shortlist does not imply a complete wallet scan",async()=>{
+  const f=nineFixture();
+  const out=await quickCheck(example.owner,async(...args)=>{
+    const val=await f.read(...args);
+    if(val.value)val.value.fill(null,1);
+    return val;
+  });
+  assert.equal(out.total,0n);
+  assert.ok(out.rows.every(r=>r.kind==="missing"));
+});
+test("Nine-token report stops for an incomplete or swapped RPC result",async()=>{
+  const f=nineFixture();
+  await quickCheck(example.owner,f.read);
+  for(const corrupt of [
+    x=>x.value.pop(),x=>delete x.value[4],x=>x.context.slot=0,
+    x=>x.value[0].executable=true,x=>x.value[1].owner=PROGRAMS[1],
+    x=>x.value[1].data.parsed.info.owner=example.groups[0].rows[0].pubkey,
+    x=>x.value[2].data.parsed.info.tokenAmount.decimals=7,
+    x=>x.value[2].data.parsed.info.tokenAmount.amount="00",
+    x=>[x.value[2],x.value[1]]=[x.value[1],x.value[2]]
+  ]){
+    const copy=structuredClone(f.reply);corrupt(copy);
+    await assert.rejects(quickCheck(example.owner,async m=>m==="getGenesisHash"?example.genesis:copy));
+  }
+});
+test("Nine-token report excludes nonstandard authority and treats raw units exactly",async()=>{
+  const f=nineFixture();
+  const out=await quickCheck(example.owner,async(...args)=>{
+    const x=await f.read(...args);
+    if(x.value){
+      x.value[1].data.parsed.info.closeAuthority=x.value[1].data.parsed.info.mint;
+      x.value[9].data.parsed.info.tokenAmount.amount="1";
+    }
+    return x;
+  });
+  assert.equal(out.total,0n);
+  assert.equal(out.rows[0].kind,"review");
+  assert.equal(tokenQuantity(out.rows[8].mint,out.rows[8].units),"0.000001 TRUMP");
+});
+test("Token-2022 immutable owner counts only with a matching program and layout",async()=>{
+  const f=nineFixture();
+  const out=await quickCheck(example.owner,async(...args)=>{
+    const x=await f.read(...args);
+    if(x.value){
+      const token=x.value[8]=structuredClone(x.value[1]);
+      token.owner=PROGRAMS[1];token.space=token.data.space=170;
+      const info=token.data.parsed.info;
+      info.tokenAmount.decimals=6;
+      info.mint="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo";
+      info.extensions=[{extension:"immutableOwner"}];
+    }
+    return x;
+  });
+  assert.equal(out.rows[7].kind,"empty");
+  assert.equal(out.total,6117840n);
+});
+test("Nine-token check rejects invalid input offline and stops at a different network",async()=>{
+  let count=0;
+  const read=async()=>{count++;return "different";};
+  await assert.rejects(quickCheck("not an address",read));
+  await assert.rejects(quickCheck(SYSTEM,read));
+  assert.equal(count,0);
+  await assert.rejects(quickCheck(example.owner,read),/network/);
+  assert.equal(count,1);
+});

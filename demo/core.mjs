@@ -290,6 +290,47 @@ export async function associatedKey(owner, mint, program) {
   throw Error("Could not derive address");
 }
 
+// Nine distinct, fixed mint addresses. A symbol never selects a mint.
+// Program and decimals checked at finalized mainnet slot 481661475.
+const shortlist = [
+  ["J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn","JitoSOL",9,0],
+  ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","USDC",6,0],
+  ["Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB","USDT",6,0],
+  ["4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R","RAY",6,0],
+  ["JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN","JUP",6,0],
+  ["mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So","mSOL",9,0],
+  ["DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263","BONK",5,0],
+  ["2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo","PYUSD",6,1],
+  ["6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN","TRUMP",6,0]
+];
+
+// One read for the owner and nine associated accounts. Owner and mint
+// metadata are checked before classification, including the Token-2022 row.
+export async function quickCheck(owner,read) {
+  if (!address(owner) || shortlist.some(([mint])=>mint===owner) ||
+      owner===SYSTEM || !onCurve(keyBytes(owner))) throw Error("wallet");
+  const keys=await Promise.all(shortlist.map(([mint,,,i])=>associatedKey(owner,mint,PROGRAMS[i])));
+  if (new Set([owner,...keys]).size!==10) throw Error("address");
+  if (await read("getGenesisHash",[])!==GENESIS) throw Error("network");
+  const reply=await read("getMultipleAccounts",[[owner,...keys],{encoding:"jsonParsed",commitment:"finalized"}]);
+  const slot=reply?.context?.slot;
+  if (!Number.isSafeInteger(slot)||slot<1||!Array.isArray(reply.value)||reply.value.length!==10)
+    throw Error("incomplete");
+  if (!ordinaryWallet(owner,reply.value[0])) throw Error("wallet");
+  const rows=shortlist.map(([mint,name,decimals,index],i)=>{
+    const account=reply.value[i+1],key=keys[i],program=PROGRAMS[index];
+    if(account===null)return {name,key,mint,kind:"missing"};
+    const info=account?.data?.parsed?.info;
+    if(!info || info.owner!==owner || info.mint!==mint || account.owner!==program ||
+        info.tokenAmount?.decimals!==decimals || !validUnits(info.tokenAmount.amount))
+      throw Error("incomplete");
+    const [kind,why]=classify({pubkey:key,account},program,owner,true);
+    return {key,mint,name,kind,why,units:info.tokenAmount.amount,
+      lamports:kind==="empty"?account.lamports:null};
+  });
+  return {slot,rows,total:rows.reduce((sum,r)=>r.kind==="empty"?sum+BigInt(r.lamports):sum,0n)};
+}
+
 // Read one wallet and up to two associated accounts at one finalized slot.
 // A missing token account is a valid outcome. A missing response is not.
 async function readDeposits(owner,mints,read) {
@@ -347,7 +388,7 @@ const knownMints=new Map([
 ]);
 export function tokenQuantity(mint,units) {
   if(!validUnits(units))return null;
-  const token=knownMints.get(mint);
+  const token=knownMints.get(mint) ?? shortlist.find(([key])=>key===mint)?.slice(1);
   if(!token)return units+(units==="1"?" base unit":" base units");
   const [name,decimals]=token;
   const digits=units.padStart(decimals+1,"0");

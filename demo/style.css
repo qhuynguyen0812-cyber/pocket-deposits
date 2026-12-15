@@ -159,3 +159,9 @@ h1{ text-wrap:balance }
 #plan #costAnswer p,#plan #costLimit{margin:4px 0 0;color:inherit}
 #costs :focus-visible{outline:3px solid #1c7359;outline-offset:3px}
 @media(max-width:620px){.costIntro{grid-template-columns:minmax(0,1fr)}.costBox{padding:14px}#costTools button{flex:auto}}
+
+#pairResult p{font-size:15px;max-width:74ch}
+#pairResult:focus-visible{outline:3px solid #1c7359;outline-offset:3px}
+#pairResult .tokenCheck{gap:4px 12px}
+#pair summary{color:#163e30;min-height:32px;line-height:1.6}
+#pairForm button{min-height:44px}

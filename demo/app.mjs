@@ -1,4 +1,4 @@
-import {costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=cost1";
+import {quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=nine1";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -496,6 +496,7 @@ $("one").onsubmit=async e=>{
 
 async function rpc(method,params) {
     const r=await fetch("https://solana-rpc.publicnode.com",{
+      redirect:"error",
       method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",
       signal:AbortSignal.timeout(12000),body:JSON.stringify({id:1,jsonrpc:"2.0",method,params})
     });
@@ -569,6 +570,7 @@ function invalidatePair(){
 $("pairForm").oninput=invalidatePair;
 $("assetChoice").onchange=invalidatePair;
 function displayComparison({rows,slot,total}){
+  const quick=rows.length===9;
   const gross=rows.filter(row=>row.kind==="empty").length;
   pairOut.replaceChildren(el("strong",gross
     ? sol(total)+" SOL in "+gross+" empty "+(gross===1?"account":"accounts")
@@ -578,9 +580,24 @@ function displayComparison({rows,slot,total}){
     pairOut.append(el("div",value
       ? money(value.value)+" before fees · "+when(value.stamp*1000)
       : pairPrice?"No fresh price available for this currency.":"Checking the SOL price…"));
-    if(value)pairOut.append(priceSource());
+    if(value){
+      pairOut.append(priceSource());
+      if(quick && value.points.length){
+        const threshold=currency()==="vnd"?3000:0.10;
+        const week=minimumReport(value.points,threshold);
+        pairOut.append(el("p","At "+week.hits+" of "+value.points.length+
+          " prices over the past week, this much SOL was worth at least "+money(threshold)+
+          " before fees. The amount of SOL is held constant."));
+      }
+    }
   }
-  for(const row of rows){
+  if(quick){
+    pairOut.append(el("small","9 standard addresses checked for "+short($("pairWallet").value.trim())+
+      ". Other tokens and nonstandard accounts are outside this check."));
+  }
+  const display=quick?rows.filter(row=>row.kind!=="missing").sort((a,b)=>
+    Number(b.kind==="empty")-Number(a.kind==="empty")):rows;
+  for(const row of display){
     const box=el("div","");
     box.className="tokenCheck";
     const quantity=tokenQuantity(row.mint,row.units);
@@ -594,7 +611,11 @@ function displayComparison({rows,slot,total}){
     box.append(link,el("span",note));
     pairOut.append(box);
   }
-  pairOut.append(el("small","Finalized slot "+slot+" · Only these two standard accounts were checked."));
+  if(quick){
+    const missing=rows.filter(r=>r.kind==="missing").map(r=>r.name);
+    if(missing.length)pairOut.append(el("p","No standard account found for "+missing.join(", ")+"."));
+    pairOut.append(el("small","Finalized slot "+slot+" · No funds moved. The saved example covers 41 accounts at an earlier slot."));
+  }else pairOut.append(el("small","Finalized slot "+slot+" · Only these two standard accounts were checked."));
 }
 function displayPair(){
   if(!pairRead)return;
@@ -636,13 +657,14 @@ $("tryJito").onclick=()=>{
     $("pairExample").focus();
     return;
   }
+  $("assetChoice").value="quick";
   $("pairExample").click();
   pairOut.focus({preventScroll:true});
   pairOut.scrollIntoView({block:"center"});
 };
 $("pairExample").onclick=()=>{
   $("pairWallet").value=exampleOwner;
-  $("assetChoice").value="both";$("pairMint").value="";
+  $("assetChoice").value=$("assetChoice").value==="quick"?"quick":"both";$("pairMint").value="";
   invalidatePair();$("pairForm").requestSubmit();
 };
 $("pairForm").onsubmit=async e=>{
@@ -650,24 +672,29 @@ $("pairForm").onsubmit=async e=>{
   const id=pairVersion,owner=$("pairWallet").value.trim();
   const mint=$("assetChoice").value==="other"?$("pairMint").value.trim():$("assetChoice").value;
   const both=mint==="both" && $("assetChoice").value==="both";
-  if(!address(owner)||(!both && (!address(mint)||owner===mint))){
+  const quick=$("assetChoice").value==="quick";
+  if(!address(owner)||(!both && !quick && (!address(mint)||owner===mint))){
     if(!address(owner))$("pairWallet").value="";
     if(!address(mint))$("pairMint").value="";
-    pairOut.textContent="Use a public wallet address and a different token mint address.";
+    pairOut.textContent=quick||both?"Use only a public Solana wallet address.":"Use a public wallet address and a different token mint address.";
     return;
   }
   $("tryJito").disabled=true;
   $("pairForm").querySelectorAll("button").forEach(b=>b.disabled=true);
-  pairOut.textContent=both?"Checking two accounts at the same slot…":"Checking one account on Solana mainnet…";
+  pairOut.textContent=quick?"Checking nine accounts together…":both?"Checking two accounts at the same slot…":"Checking one account on Solana mainnet…";
   try{
-    const result=both?await compareDeposits(owner,rpc):await checkDeposit(owner,mint,rpc);
+    const result=quick?await quickCheck(owner,rpc):both?await compareDeposits(owner,rpc):await checkDeposit(owner,mint,rpc);
     if(id!==pairVersion)return;
     pairRead=result;displayPair();
-    if(both?result.rows.some(row=>row.kind==="empty"):result.kind==="empty"){
+    if(quick && ($("pairForm").contains(document.activeElement) || document.activeElement===document.body)){
+      pairOut.focus({preventScroll:true});
+      pairOut.scrollIntoView({block:"nearest"});
+    }
+    if((quick||both)?result.rows.some(row=>row.kind==="empty"):result.kind==="empty"){
       let price={};
       try {
-        const spot=await solPrice();
-        price={market:{spot},capturedAt:new Date().toISOString()};
+        const market=quick?await prices(currency()):{spot:await solPrice()};
+        price={market,capturedAt:new Date().toISOString()};
       }catch{}
       if(id!==pairVersion)return;
       pairPrice=price;displayPair();
