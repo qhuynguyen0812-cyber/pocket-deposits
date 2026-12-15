@@ -831,3 +831,42 @@ test("a recheck price ages independently of the saved snapshot",()=>{
   assert.equal(recheckQuote(live,"usd",10000000n,1,atRecheck).order,0);
   assert.equal(recheckQuote(live,"usd",10000000n,1,atRecheck+3601000),null);
 });
+
+import {liveValue, currentSpot} from "./demo/core.mjs";
+
+test("a live result expires at the source clock even while a saved result remains valid",()=>{
+  const stamp=example.market.spot.last_updated_at, at=stamp*1000;
+  const fresh=liveValue(example,"vnd",4078560n,at+3600000);
+  assert.equal(fresh.points.length,169);
+  assert.equal(liveValue(example,"vnd",4078560n,at+3600001),null);
+  assert.equal(liveValue(example,"vnd",4078560n,at-60001),null);
+  assert.equal(liveValue(example,"vnd",4078560n,at-60000).exact,fresh.exact);
+  assert.equal(marketValue(example,"vnd",4078560n).exact,fresh.exact);
+});
+
+test("neither a bad capture time nor invalid price evidence yields a live amount",()=>{
+  const stamp=example.market.spot.last_updated_at, at=stamp*1000;
+  for(const t of [undefined,0,NaN,Infinity,stamp+0.3,String(stamp)])assert.equal(currentSpot(t,at),false);
+  assert.equal(currentSpot(stamp,NaN),false);
+  for(const capturedAt of ["missing",new Date(at-60001).toISOString(),new Date(at+3600001).toISOString()]){
+    assert.equal(liveValue({...example,capturedAt},"usd",1n,at),null);
+  }
+  assert.equal(liveValue(null,"eur",1n,at),null);
+  const bad=structuredClone(example);
+  bad.market.spot.usd=Number.MAX_VALUE;
+  assert.equal(liveValue(bad,"usd",2000000000n,at),null);
+});
+
+test("a five-minute cache cannot extend a 59-minute-old quote",async()=>{
+  const first=structuredClone(example.market);
+  first.spot.last_updated_at=Math.floor(exampleTime/1000)-3599;
+  let time=exampleTime, calls=0;
+  const read=quickPrices(()=>++calls===1?first:example.market,()=>time);
+  const initial=await read("vnd");
+  assert.ok(initial);
+  time=first.spot.last_updated_at*1000+3600000;
+  assert.equal(await read("vnd"),initial);
+  time+=1;
+  assert.notEqual(await read("vnd"),initial);
+  assert.equal(calls,2);
+});

@@ -135,11 +135,24 @@ export function compareQuote(amount, minimum) {
   return diff === 0n ? 0 : diff < 0n ? -1 : 1;
 }
 
+// Archived reports use the capture clock. A live quote must also pass at display time.
+export function currentSpot(stamp, time) {
+  if (!Number.isSafeInteger(stamp) || stamp <= 0 ||
+      !Number.isSafeInteger(stamp * 1000) || !Number.isSafeInteger(time)) return false;
+  const age = time - stamp * 1000;
+  return age >= -60000 && age <= 3600000;
+}
+
+export function liveValue(snapshot, currency, lamports, now = Date.now()) {
+  if (!currentSpot(snapshot?.market?.spot?.last_updated_at, now)) return null;
+  const value = marketValue(snapshot, currency, lamports);
+  return Number.isFinite(value?.value) ? value : null;
+}
+
 export function marketValue(snapshot, currency, lamports) {
   const m = snapshot.market, spot = m?.spot?.[currency], stamp = m?.spot?.last_updated_at;
   const captured = Date.parse(snapshot.capturedAt);
-  if (!Number.isFinite(spot) || spot <= 0 || !Number.isSafeInteger(stamp) ||
-      stamp * 1000 > captured + 60000 || captured - stamp * 1000 > 3600000) return null;
+  if (!Number.isFinite(spot) || spot <= 0 || !currentSpot(stamp, captured)) return null;
   const start = captured - 7 * 86400000;
   const raw = m.charts?.[currency] || [];
   const points = Array.isArray(raw) ? raw.filter(p => Array.isArray(p) && Number.isFinite(p[0]) &&
@@ -457,7 +470,8 @@ export function quickPrices(read, clock = () => Date.now()) {
     if (!["vnd", "usd", "eur"].includes(code)) throw Error("Unknown currency");
     const prior = entries.get(code);
     const time = clock();
-    if (prior && (prior.pending || (time >= prior.at && time - prior.at < 300000))) {
+    if (prior && (prior.pending || (time >= prior.at && time - prior.at < 300000 &&
+        currentSpot(prior.stamp, time)))) {
       return prior.promise;
     }
     const entry = {pending: true};
@@ -467,6 +481,7 @@ export function quickPrices(read, clock = () => Date.now()) {
       const snapshot = {market, capturedAt: new Date(entry.at).toISOString()};
       const check = marketValue(snapshot, code, 1000000000n);
       if (!check?.points.length) entries.delete(code);
+      else entry.stamp = check.stamp;
       return check ? snapshot : null;
     }).catch(() => {
       entries.delete(code);
