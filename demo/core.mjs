@@ -155,6 +155,18 @@ export function marketValue(snapshot, currency, lamports) {
   return {value:Number(exact), exact, rate:spot, stamp, points:covered ? points : []};
 }
 
+// Use only a newly fetched spot quote for a group of rechecked addresses.
+// Re-evaluate freshness on each render, even after a change of currency.
+export function recheckQuote(spot, currency, lamports, minimum, now=Date.now()){
+  if(typeof lamports!=="bigint" || lamports<=0n || !Number.isSafeInteger(now) ||
+     !Number.isFinite(new Date(now).getTime()))return null;
+  const snapshot={market:{spot},capturedAt:new Date(now).toISOString()};
+  const price=marketValue(snapshot,currency,lamports);
+  if(!price || !Number.isFinite(price.value))return null;
+  const order=Number.isFinite(minimum) && minimum>=0 ? compareQuote(price.exact,minimum) : null;
+  return {value:price.value,stamp:price.stamp,order};
+}
+
 export function sol(lamports) {
   const n = BigInt(lamports);
   return (n / 1000000000n).toString() + ((n % 1000000000n) ? "." +

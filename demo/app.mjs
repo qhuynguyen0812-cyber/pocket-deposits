@@ -1,4 +1,4 @@
-import {coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=scope3";
+import {recheckQuote, coverageOf, quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=receipt4";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -11,7 +11,8 @@ if(local) $("privacy").textContent="Your local server sends the public address t
 const thresholds = {vnd:20000,usd:1,eur:1};
 const names = {empty:"Empty accounts to review",occupied:"Accounts still holding tokens",wrapped:"Wrapped SOL accounts",review:"Accounts needing a closer look"};
 let data, result, currentMarket, version = 0, showingExample = false;
-let verifiedTotal;
+let verifiedTotal, verifiedSpot;
+let verifiedPricing=false, quoteVersion=0, quoteExpiry;
 let verifiedStatus = "";
 let refreshed = new Map();
 let requestNumber = 0;
@@ -40,10 +41,65 @@ function priceSource(){
   return link;
 }
 function showVerifiedValue() {
-  const price=verifiedTotal==null ? null : marketValue(refreshed.get(currency())||data,currency(),verifiedTotal);
-  $("verifyValue").replaceChildren();
-  if(price)$("verifyValue").append(money(price.value)+" at "+when(price.stamp*1000)+" · ",priceSource());
+  const host=$("verifyValue"), retry=$("verifyPrice");
+  clearTimeout(quoteExpiry);
+  host.replaceChildren();
+  retry.hidden=verifiedTotal==null || verifiedTotal===0n;
+  if(verifiedTotal==null)return;
+  const change=verifiedTotal-result.total;
+  const text=change===0n ? "Same total in SOL." :
+    sol(change<0n ? -change : change)+" SOL "+(change>0n?"more":"less")+" than in the report.";
+  host.append(el("b",text));
+  if(verifiedTotal===0n)return;
+  if(verifiedPricing){
+    host.append(el("p","Checking the SOL price…"));
+    return;
+  }
+  const minimum=$("threshold").valueAsNumber;
+  const price=recheckQuote(verifiedSpot,currency(),verifiedTotal,minimum);
+  if(!price){
+    host.append(el("p","No price from the last hour for this currency. Showing SOL only."));
+    return;
+  }
+  // Expire the display even if the tab stays open without another input.
+  quoteExpiry=setTimeout(showVerifiedValue, Math.max(1, price.stamp*1000+3600001-Date.now()));
+  host.append(el("p",money(price.value)+" before fees at the updated price."));
+  if(price.order!==null){
+    const side=price.order===0?"Exactly at":price.order>0?"Above":"Below";
+    const unit=currency().toUpperCase();
+    const limit=Number.isInteger(minimum) ? money(minimum) : unit+" "+minimum;
+    const verdict=el("p",side+" your ");
+    const link=el("a",limit+" minimum");
+    link.href="#threshold";
+    verdict.append(link," before rounding.");
+    host.append(verdict);
+  }
+  const line=el("small","1 SOL = "+money(verifiedSpot[currency()])+" · "+when(price.stamp*1000)+" · ");
+  line.append(priceSource());
+  host.append(line);
 }
+
+// Price and account freshness are independent. A failed request must never
+// substitute a saved quote or suppress a successful read of the accounts.
+async function updateVerifiedPrice(){
+  if(verifiedTotal==null || verifiedTotal===0n)return;
+  const ticket=++quoteVersion;
+  verifiedPricing=true;
+  verifiedSpot=undefined;
+  $("verifyPrice").disabled=true;
+  showVerifiedValue();
+  let spot;
+  try { spot=await solPrice(); } catch { /* SOL is still available. */ }
+  if(ticket!==quoteVersion)return;
+  verifiedSpot=spot;
+  verifiedPricing=false;
+  $("verifyPrice").disabled=false;
+  showVerifiedValue();
+}
+$("verifyPrice").onclick=updateVerifiedPrice;
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden && verifiedSpot)showVerifiedValue();
+});
 function groups() {
   const host=$("groups");host.replaceChildren();
   for (const [kind,name] of Object.entries(names)) {
@@ -295,6 +351,7 @@ function drawCoverage() {
     ". Each comparison holds SOL fixed across the same prices. ",priceSource());
 }
 function compare() {
+  showVerifiedValue();
   displayPlan();
   drawCoverage();
   const n=$("threshold").valueAsNumber;
@@ -358,6 +415,7 @@ function showContrast(isExample) {
   const rows=isExample && depositExample(result.rows);
   // Never attach the public wallet's example to a visitor's own report.
   $("sampleNote").hidden=!isExample;
+  $("allExample").hidden=!isExample;
   $("why-zero").hidden=$("exampleJump").hidden=!rows;
   $("contrast").replaceChildren();
   if(!rows)return;
@@ -392,7 +450,7 @@ function render() {
   }
   $("count").textContent=result.empty.length+" of "+result.rows.length+(result.rows.length===1?" account":" accounts");
   $("unit").textContent=currency().toUpperCase();$("threshold").value=thresholds[currency()];
-  compare();draw();showVerifiedValue();
+  compare();draw();
   showContrast(showingExample);
 }
 function show(snapshot,label,id) {
@@ -408,7 +466,10 @@ function show(snapshot,label,id) {
   $("oneKey").value="";$("oneResult").textContent="";singleId++;
   $("ownerProof").textContent=snapshot.owner;
   $("ownerProof").href="https://explorer.solana.com/address/"+snapshot.owner;
-  verifiedTotal=undefined;
+  verifiedTotal=verifiedSpot=undefined;
+  verifiedPricing=false;
+  quoteVersion++;
+  $("verifyPrice").disabled=false;
   verifiedStatus="";
   $("verifyGroup").hidden=!result.rows.length;
   $("verifyRecorded").disabled=false;
@@ -425,6 +486,7 @@ function show(snapshot,label,id) {
     ? "Read from your file. Use Recheck recorded accounts to compare it with Solana." : "");
   groups();
   showingExample=label==="Public example";buildPlan();loadCoverage(snapshot);render();
+  if(firstReport && location.hash==="#verifyGroup" && result.rows.length) $("verifyGroup").scrollIntoView();
   if(firstReport && location.hash==="#costs" && !$("plan").hidden){
     $("costs").open=true;
     $("plan").scrollIntoView();
@@ -460,7 +522,7 @@ $("currency").onchange=()=>{requestNumber++;$("reprice").disabled=false;$("price
 async function gecko(path) {
   const endpoint="https://api.coingecko.com/api/v3";
 
-    const reply=await fetch(endpoint+path,{signal:AbortSignal.timeout(12000),credentials:"omit",redirect:"error"});
+    const reply=await fetch(endpoint+path,{cache:"no-store",signal:AbortSignal.timeout(12000),credentials:"omit",redirect:"error"});
     if(!reply.ok)throw Error("Price unavailable");
     return reply.json();
 }
@@ -588,7 +650,8 @@ $("verifyRecorded").onclick=async()=>{
   const snapshot=data, rows=result.rows, button=$("verifyRecorded"), status=$("verifyStatus");
   const changes=$("verifyChanges");
   button.disabled=true;
-  status.textContent="Checking the recorded addresses on mainnet…";
+  status.textContent="Checking the recorded addresses on mainnet…"+
+    (verifiedStatus ? " Previous result: "+verifiedStatus : "");
   try {
     const genesis=await rpc("getGenesisHash",[]);
     if(genesis!==snapshot.genesis)throw Error("Wrong network");
@@ -602,6 +665,7 @@ $("verifyRecorded").onclick=async()=>{
       const batch=rows.slice(offset,offset+tokensPerBatch);
       const keys=[snapshot.owner,...batch.map(row=>row.key)];
       const read=await rpc("getMultipleAccounts",[keys,{encoding:"jsonParsed",commitment:"finalized",minContextSlot:minimumSlot}]);
+      if(!read?.value?.[0])throw Error("Missing wallet evidence");
       const checked=recheckBatch(snapshot.owner,batch,read,minimumSlot);
       firstSlot??=read.context.slot; lastSlot=minimumSlot=read.context.slot;
       for(const [index,row] of checked.entries()){
@@ -620,10 +684,16 @@ $("verifyRecorded").onclick=async()=>{
     }
     if(data!==snapshot)return;
     const slots=firstSlot===lastSlot?"slot "+firstSlot:"slots "+firstSlot+"–"+lastSlot;
-    verifiedStatus=count+" of "+rows.length+(rows.length===1?" recorded account qualifies. ":" recorded accounts qualify. ")+
+    verifiedStatus="Eligible accounts: "+count+" of "+rows.length+". "+
       sol(total)+" SOL at finalized "+slots+".";
     status.textContent=verifiedStatus;
-    verifiedTotal=total; showVerifiedValue();
+    verifiedTotal=total;
+    verifiedSpot=undefined;
+    verifiedPricing=false;
+    quoteVersion++;
+    $("verifyPrice").disabled=false;
+    showVerifiedValue();
+    if(total>0n)updateVerifiedPrice();
     changes.replaceChildren(...differences); changes.hidden=!differences.length;
   } catch {
     if(data===snapshot)status.textContent="Could not verify the full set. "+

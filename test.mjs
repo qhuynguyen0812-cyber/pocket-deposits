@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {quickPrices, compareQuote, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
+import {recheckQuote, quickPrices, compareQuote, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
 
 const example=JSON.parse(fs.readFileSync(new URL("./demo/sample.json",import.meta.url)));
 function fixture(change=()=>{}) {
@@ -790,4 +790,44 @@ test("an unavailable or stale price cannot produce a weekly verdict", async()=>{
   assert.equal(await load("usd"),null);
   assert.equal(await load("usd"),null);
   assert.ok(await load("usd"));
+});
+
+const atRecheck=1797334400000;
+const spotAt=(ms,usd=100)=>({usd, last_updated_at:ms/1000});
+const priceAt=(ms,minimum=1)=>recheckQuote(spotAt(ms),"usd",10000000n,minimum,atRecheck);
+test("a recorded spot cannot stand in for an updated price",()=>{
+  assert.equal(priceAt(atRecheck-3601000),null);
+  assert.equal(priceAt(atRecheck-3600000).order,0);
+  assert.equal(priceAt(atRecheck+61000),null);
+  assert.equal(priceAt(atRecheck+60000).order,0);
+});
+test("a missing currency or price leaves only the SOL result",()=>{
+  assert.equal(recheckQuote(spotAt(atRecheck),"vnd",1n,0,atRecheck),null);
+  for(const spot of [undefined,null,{},spotAt(atRecheck,0),spotAt(atRecheck,-1),spotAt(atRecheck,Infinity)]){
+    assert.equal(recheckQuote(spot,"usd",1n,0,atRecheck),null);
+  }
+});
+test("an empty recheck does not get priced",()=>{
+  for(const amount of [-1n,0n,undefined,1]){
+    assert.equal(recheckQuote(spotAt(atRecheck),"usd",amount,1,atRecheck),null);
+  }
+});
+test("minimum comparison uses lamports before rounding",()=>{
+  for(const d of [-1,0,1]){
+    const price=recheckQuote(spotAt(atRecheck),"usd",10000000n+BigInt(d),1,atRecheck);
+    assert.equal(price.value.toFixed(2),"1.00");
+    assert.equal(price.order,d);
+  }
+  const spot=spotAt(atRecheck,1562500);
+  assert.equal(recheckQuote(spot,"usd",9600000n,15000,atRecheck).order,0);
+});
+test("incomplete editing leaves the price without a verdict",()=>{
+  for(const floor of [NaN,-1,Infinity,null]){
+    assert.deepEqual(priceAt(atRecheck,floor),{value:1,stamp:atRecheck/1000,order:null});
+  }
+});
+test("a recheck price ages independently of the saved snapshot",()=>{
+  const live=spotAt(atRecheck);
+  assert.equal(recheckQuote(live,"usd",10000000n,1,atRecheck).order,0);
+  assert.equal(recheckQuote(live,"usd",10000000n,1,atRecheck+3601000),null);
 });

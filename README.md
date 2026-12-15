@@ -1,6 +1,6 @@
 # Pocket Deposits
 
-**[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Run a full scan locally](#find-accounts-for-a-wallet)
+**[Try the saved example](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/)** · [Compare the two accounts](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#why-zero) · [Recheck 41 addresses on Solana](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup) · [Run a full scan locally](#find-accounts-for-a-wallet)
 
 Selling every token can leave a little SOL in the account that held it. Pocket Deposits shows how much is there and how often that amount would have met your minimum over a week of CoinGecko prices. It never connects to a wallet, signs a transaction or moves funds.
 
@@ -98,7 +98,13 @@ If a file repeats a field, the app keeps the previous report and asks for a fres
 
 ## How Solana is used
 
-Choose **Recheck recorded accounts** to check every token account in the snapshot against finalized mainnet data. For the public example, the browser reads all 41 recorded accounts in five batches. Each request reads the wallet and up to nine token accounts at the same slot. The result shows the range of finalized slots and the gross SOL in eligible accounts. The list identifies accounts that became eligible or stopped qualifying and changes to eligible balances. A failed refresh preserves the last successful result and its slots. The local-currency value uses the displayed CoinGecko price and timestamp. Import a fresh snapshot to include addresses created since capture.
+Choose **Recheck recorded accounts** to check every token account in the snapshot against finalized mainnet data. For the public example, the browser reads all 41 recorded accounts in five batches. Each request reads the wallet and up to nine token accounts at the same slot. The result shows the range of finalized slots and the gross SOL in eligible accounts. The list identifies accounts that became eligible or stopped qualifying and changes to eligible balances. A failed refresh preserves the last successful result and its slots. Import a fresh snapshot to include addresses created since capture.
+
+[Compare the saved report with a new read](https://qhuynguyen0812-cyber.github.io/pocket-deposits/demo/#verifyGroup). Press **Recheck recorded accounts**. If the SOL total is unchanged but the local amount differs, compare the two price timestamps. The original report keeps its own price and history.
+
+* For a positive total the browser requests a separate SOL price from CoinGecko. It sends no account addresses to CoinGecko. The minimum is tested before rounding.
+* If the price is missing, over an hour old or more than one minute ahead of the device clock, the SOL result stays visible without a conversion. **Update price only** retries the price request and keeps the same account readings.
+* A partial account read cannot replace the previous total. A complete read with no qualifying balance shows zero SOL and skips the price request.
 
 The static demo also has a live single-account lookup. Paste a token account, or expand a sample row and choose **Use for live lookup**. **Look up account** sends the token address and its public owner to PublicNode, verifies mainnet and compares finalized account and wallet data. This works in a static browser without a proxy or API key. The result reports the token owner and the actual slot. Full scans use the wallet reader above.
 

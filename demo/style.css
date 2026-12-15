@@ -206,3 +206,10 @@ h1{ text-wrap:balance }
   #scopeList li span:nth-child(2){grid-row:2;grid-column:1/-1}
   #scopeList li a{display:inline-block;padding:7px 0}
 }
+
+#verifyGroup { padding:16px; background:#f2f6ed; border:1px solid #c3d1bf; border-radius:14px; }
+#verifyGroup h3 { font-size:1.05rem; margin:0 0 10px; }
+#verifyGroup button { min-height:44px; max-width:100%; white-space:normal; }
+#verifyGroup #verifyValue:not(:empty) { border-top:1px solid #c3d1bf; margin-top:12px; padding-top:12px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#verifyValue p { margin:3px 0; }
+#verifyGroup #verifyPrice { margin-top:8px; background:white; color:#174636; }

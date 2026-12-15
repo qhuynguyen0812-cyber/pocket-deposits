@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<link rel="modulepreload" href="core.mjs?v=scope3">
+<link rel="modulepreload" href="core.mjs?v=receipt4">
 <link rel="preload" href="sample.json" as="fetch" crossorigin="anonymous">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=scope3"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=receipt4"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Selling a token can leave SOL in the account that held it. Check without connecting a wallet or moving funds.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
@@ -16,7 +16,7 @@
 </aside>
 <div class="tryRow">
 <button id="tryJito" type="button" aria-controls="pair">Try a live example</button>
-<small>See how much SOL sits in the example wallet’s empty accounts. Nine tokens checked together, with prices from CoinGecko.</small>
+<small>Check nine tokens from the example wallet with prices from CoinGecko. <a id="allExample" href="#verifyGroup" hidden>Recheck all 41 recorded accounts instead</a></small>
 </div>
 <details id="pair">
 <summary>Check your wallet · 9 tokens</summary>
@@ -33,7 +33,7 @@
 <section class="inputbox"><div class="sourcebar"><div><strong id="source">No snapshot open</strong><small id="recorded" aria-live="polite"></small></div><details id="choose"><summary>Open snapshot</summary><div class="menu">
 <form id="scan" hidden><label for="address">Solana public address</label><div class="fieldrow"><input id="address" type="text" autocorrect="off" autocapitalize="none" aria-describedby="privacy scanStatus" autocomplete="off" spellcheck="false" required><button>Check</button></div>
 <small id="privacy">Use a public address only. Never enter a private key or recovery phrase. This service sends it to Solana mainnet. CoinGecko receives only a price request. No wallet connection or signature is needed.</small><p id="scanStatus" role="status"></p></form>
-<div id="localguide" hidden>Use a saved JSON file here or recheck the example accounts below. To discover all accounts for another address, <a href="https://github.com/qhuynguyen0812-cyber/pocket-deposits#try-it" target="_blank" rel="noreferrer">run a wallet check locally</a>. Or open a snapshot below.</div>
+<div id="localguide" hidden>Use a saved JSON file here or recheck the example accounts below. To discover all accounts for another address, <a href="https://github.com/qhuynguyen0812-cyber/pocket-deposits#find-accounts-for-a-wallet" target="_blank" rel="noreferrer">run a wallet check locally</a>. Or open a snapshot below.</div>
 <label class="file">Open a saved snapshot<input type="file" accept=".json,application/json" id="file"></label><button type="button" id="sample">Open saved example</button>
 </div></details></div><button id="liveExample" type="button" hidden>Check the example wallet live</button><div id="notice" role="status"></div><button id="retryExample" type="button" hidden>Retry saved example</button></section>
 <div id="report" hidden>
@@ -113,10 +113,14 @@
 <section class="trend"><div class="trendhead"><div><h2>Seven days of prices</h2><p>All empty accounts before costs, including deposits you set aside. Only the SOL price changes.</p></div><b id="range"></b></div><div id="minimumKey" hidden><span id="minimumText"></span><span id="lastHit"></span></div><canvas id="chart" aria-describedby="chartdates minimumKey frequency" aria-label="Seven-day price history of SOL in all empty accounts before costs" role="img"></canvas><div class="chartfoot"><span id="chartdates"></span><a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">Data provided by CoinGecko</a></div></section>
 <div class="refreshbar"><button type="button" id="reprice">Refresh CoinGecko prices</button><span id="priceStatus" role="status"></span></div>
 <section id="accounts"><h2>Which accounts are included?</h2><p>Each token account has a separate address. Open a row to check its mint and the reason it appears here.</p>
-<div id="verifyGroup" hidden><button type="button" id="verifyRecorded">Recheck recorded accounts</button>
-<small>PublicNode checks the wallet and every token account in this snapshot. Use a new wallet check or import a fresh snapshot to include newly opened accounts.</small>
-<p id="verifyStatus" role="status"></p><small id="verifyValue"></small><ul id="verifyChanges" hidden></ul></div>
+<div id="verifyGroup" hidden>
+<h3>What changed since this report?</h3>
+<button type="button" id="verifyRecorded">Recheck recorded accounts</button>
+<small>PublicNode checks the addresses in this report. CoinGecko receives only a request for the SOL price. New accounts need a new wallet scan.</small>
+<p id="verifyStatus" role="status"></p>
+<div id="verifyValue" role="status" aria-atomic="true"></div>
+<button id="verifyPrice" hidden type="button">Update price only</button><ul id="verifyChanges" hidden></ul></div>
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs?v=scope3"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=receipt4"></script></body></html>
