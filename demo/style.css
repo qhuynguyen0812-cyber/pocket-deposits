@@ -165,3 +165,12 @@ h1{ text-wrap:balance }
 #pairResult .tokenCheck{gap:4px 12px}
 #pair summary{color:#163e30;min-height:32px;line-height:1.6}
 #pairForm button{min-height:44px}
+.liveMinimum{display:grid;grid-template-columns:minmax(172px,220px) minmax(0,1fr);align-items:center;gap:10px 22px;
+  border-block:1px solid #bfceb9;margin:12px 0;padding:14px 0}
+.liveMinimum label{font-size:14px;font-weight:600}
+.liveMinimum input{display:block;width:100%;min-height:44px;padding:8px 10px;margin-top:6px;border:1px solid #718770;
+  background:#fff;color:#153c31;border-radius:7px;font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.liveMinimum input:focus-visible{outline:3px solid #1c7359;outline-offset:2px}
+.liveMinimum span{display:block;margin-top:4px;color:#395449;font-size:14px}
+#pairResult button{display:block;margin:10px 0;min-height:44px}
+@media(max-width:620px){.liveMinimum{grid-template-columns:minmax(0,1fr)}}

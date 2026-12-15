@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {compareQuote, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
+import {quickPrices, compareQuote, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, address, sol, PROGRAMS, SYSTEM} from "./demo/core.mjs";
 
 const example=JSON.parse(fs.readFileSync(new URL("./demo/sample.json",import.meta.url)));
 function fixture(change=()=>{}) {
@@ -733,4 +733,61 @@ test("Nine-token check rejects invalid input offline and stops at a different ne
   assert.equal(count,0);
   await assert.rejects(quickCheck(example.owner,read),/network/);
   assert.equal(count,1);
+});
+
+const exampleTime = Date.parse(example.capturedAt);
+test("weekly reads share a request per currency and never take a wallet address", async()=>{
+  const requests=[];
+  const load=quickPrices(async (...args)=>{requests.push(args);return example.market;},()=>exampleTime);
+  const vnd=load("vnd"), usd=load("usd");
+  assert.equal(load("vnd"),vnd);
+  const total=4078560n;
+  for (const [code,req] of [["vnd",vnd],["usd",usd],["eur",load("eur")]]) {
+    const check=marketValue(await req,code,total);
+    assert.equal(check.points.length,example.market.charts[code].length);
+    assert.ok(check.points.length>100);
+    assert.equal(check.rate,example.market.spot[code]);
+    assert.equal(load(code),req);
+  }
+  assert.deepEqual(requests,[["vnd"],["usd"],["eur"]]);
+  assert.throws(()=>load("other"),/currency/);
+});
+
+test("different wallet reads and a five minute timeout isolate cached prices", async()=>{
+  let time=exampleTime;
+  const make=()=>quickPrices(()=>example.market,()=>time);
+  const first=make(), second=make();
+  const a=first("usd");
+  await a;
+  assert.notEqual(second("usd"),a);
+  time+=299999;
+  assert.equal(first("usd"),a);
+  time+=1;
+  assert.notEqual(first("usd"),a);
+});
+
+test("a missing week retains the spot value and allows retry", async()=>{
+  const gap=structuredClone(example.market);
+  gap.charts.vnd.splice(40,6);
+  const seq=[gap,example.market];
+  const load=quickPrices(()=>seq.shift(),()=>exampleTime);
+  const spot=marketValue(await load("vnd"),"vnd",4078560n);
+  assert.ok(spot.value>0);
+  assert.deepEqual(spot.points,[]);
+  const fresh=marketValue(await load("vnd"),"vnd",4078560n);
+  assert.ok(fresh.points.length>100);
+  assert.equal(minimumReport(fresh.points,3000).hits,fresh.points.length);
+  assert.equal(minimumReport(fresh.points,30000).hits,0);
+});
+
+test("an unavailable or stale price cannot produce a weekly verdict", async()=>{
+  let n=0;
+  const load=quickPrices(()=>{
+    if(++n===1)throw Error("offline");
+    if(n===2)return {spot:{...example.market.spot,last_updated_at:0},charts:example.market.charts};
+    return example.market;
+  },()=>exampleTime);
+  assert.equal(await load("usd"),null);
+  assert.equal(await load("usd"),null);
+  assert.ok(await load("usd"));
 });

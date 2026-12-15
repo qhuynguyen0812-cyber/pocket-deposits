@@ -1,4 +1,4 @@
-import {quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=nine1";
+import {quickPrices, quickCheck, costPreview, compareQuote, planDeposits, tokenLabel, compareDeposits, tokenQuantity, depositExample, checkDeposit, inspect, inspectSingle, recheckBatch, marketValue, minimumReport, sol, address, PROGRAMS} from "./core.mjs?v=week2";
 import {savedExample,importSnapshot,RepeatedField} from "./snapshot.mjs";
 const $ = id => document.getElementById(id);
 const local = location.hostname === "127.0.0.1" && location.port === "8914";
@@ -559,9 +559,12 @@ $("showHow").addEventListener("click",()=>{ $("how").open=true; });
 if(location.hash==="#how") $("how").open=true;
 
 let pairVersion=0, pairRead=null, pairPrice=null;
+let loadWeek=null, currencyRequest=0;
+const liveFloors = new Map([["vnd","3000"],["usd","0.10"],["eur","0.10"]]);
 const pairOut=$("pairResult");
 function invalidatePair(){
-  pairVersion++;pairRead=pairPrice=null;pairOut.replaceChildren();
+  pairVersion++;currencyRequest++;loadWeek=null;
+  pairRead=pairPrice=null;pairOut.replaceChildren();
   const custom=$("assetChoice").value==="other";
   $("customMint").hidden=!custom;$("pairMint").required=custom;
   $("tryJito").disabled=false;
@@ -569,6 +572,64 @@ function invalidatePair(){
 }
 $("pairForm").oninput=invalidatePair;
 $("assetChoice").onchange=invalidatePair;
+async function showCurrencyWeek() {
+  if(!loadWeek)return;
+  const code=currency(), id=++currencyRequest;
+  pairPrice=null;
+  displayPair();
+  const snapshot=await loadWeek(code);
+  if(id!==currencyRequest || currency()!==code)return;
+  pairPrice=snapshot || {};
+  displayPair();
+}
+
+function liveMinimum(value) {
+  const code=currency();
+  const group=el("div","");
+  group.className="liveMinimum";
+  const label=el("label","My minimum before fees · "+code.toUpperCase());
+  const input=el("input","");
+  input.type="number";input.min="0";input.step="any";input.inputMode="decimal";
+  input.value=liveFloors.get(code);
+  input.setAttribute("aria-describedby","weekResult");
+  const output=el("div","");
+  output.id="weekResult";
+  const verdict=el("strong",""), history=el("span","");
+  output.append(verdict,history);
+  function update(){
+    const floor=input.valueAsNumber;
+    const valid=Number.isFinite(floor) && floor>=0;
+    input.setAttribute("aria-invalid",String(!valid));
+    history.textContent="";
+    if(!valid){
+      verdict.textContent="Enter a minimum of zero or more.";
+      return;
+    }
+    liveFloors.set(code,input.value);
+    const order=compareQuote(value.exact,floor);
+    verdict.textContent=order<0?"Below your minimum":order===0?"Exactly at your minimum":"Above your minimum";
+    const rounded=order!==0 && money(value.value)===money(floor)
+      ? " The displayed amounts round to the same number. The check uses the unrounded price." : "";
+    const week=minimumReport(value.points,floor);
+    history.textContent=(week
+      ? "Met at "+week.hits+" of "+value.points.length+" prices over seven days with the same SOL balance."
+      : "A full week of prices is unavailable. Only the dated price above was used.")+rounded;
+  }
+  input.oninput=update;
+  update();
+  label.append(input);
+  group.append(label,output);
+  pairOut.append(group);
+}
+function retryWeek(){
+  const retry=el("button","Retry "+currency().toUpperCase()+" prices");
+  retry.type="button";
+  retry.onclick=()=>{
+    pairOut.focus({preventScroll:true});
+    showCurrencyWeek();
+  };
+  pairOut.append(retry);
+}
 function displayComparison({rows,slot,total}){
   const quick=rows.length===9;
   const gross=rows.filter(row=>row.kind==="empty").length;
@@ -582,14 +643,9 @@ function displayComparison({rows,slot,total}){
       : pairPrice?"No fresh price available for this currency.":"Checking the SOL price…"));
     if(value){
       pairOut.append(priceSource());
-      if(quick && value.points.length){
-        const threshold=currency()==="vnd"?3000:0.10;
-        const week=minimumReport(value.points,threshold);
-        pairOut.append(el("p","At "+week.hits+" of "+value.points.length+
-          " prices over the past week, this much SOL was worth at least "+money(threshold)+
-          " before fees. The amount of SOL is held constant."));
-      }
+      if(quick)liveMinimum(value);
     }
+    if(quick && pairPrice && !value?.points.length)retryWeek();
   }
   if(quick){
     pairOut.append(el("small","9 standard addresses checked for "+short($("pairWallet").value.trim())+
@@ -645,7 +701,7 @@ function displayPair(){
   link.href="https://explorer.solana.com/address/"+key;link.target="_blank";link.rel="noreferrer";
   pairOut.append(link);
 }
-$("currency").addEventListener("change",displayPair);
+$("currency").addEventListener("change",()=>loadWeek ? showCurrencyWeek() : displayPair());
 const exampleOwner="4kg8oh3jdNtn7j2wcS7TrUua31AgbLzDVkBZgTAe44aF";
 $("tryJito").onclick=()=>{
   $("pair").open=true;
@@ -691,9 +747,14 @@ $("pairForm").onsubmit=async e=>{
       pairOut.scrollIntoView({block:"nearest"});
     }
     if((quick||both)?result.rows.some(row=>row.kind==="empty"):result.kind==="empty"){
+      if(quick){
+        loadWeek=quickPrices(prices);
+        await showCurrencyWeek();
+        return;
+      }
       let price={};
       try {
-        const market=quick?await prices(currency()):{spot:await solPrice()};
+        const market={spot:await solPrice()};
         price={market,capturedAt:new Date().toISOString()};
       }catch{}
       if(id!==pairVersion)return;

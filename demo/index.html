@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta name="description" content="See how much SOL sits in your empty token accounts, in a currency you use.">
-<link rel="modulepreload" href="core.mjs?v=nine1">
+<link rel="modulepreload" href="core.mjs?v=week2">
 <link rel="preload" href="sample.json" as="fetch" crossorigin="anonymous">
-<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=nine1"></head>
+<title>Pocket Deposits · Solana account check</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=week2"></head>
 <body><header><a class="brand" href="./"><span class="pocket" aria-hidden="true"></span> Pocket Deposits</a><a href="#how" id="showHow">How it works</a></header>
 <main><div class="heading"><div><h1>Where did my SOL go?</h1><p>Selling a token can leave SOL in the account that held it. Check without connecting a wallet or moving funds.</p></div>
 <label class="currency">Show values in<select id="currency"><option value="vnd">VND · Vietnamese đồng</option><option value="usd">USD · US dollar</option><option value="eur">EUR · Euro</option></select></label></div>
@@ -102,4 +102,4 @@
 <div id="groups"></div></section>
 <section class="single"><h2>Check one token account live</h2><p>Paste a token account address from Solana Explorer, or choose one from the report above. Its address and token owner are read through PublicNode.</p><form id="one"><label for="oneKey">Token account address</label><div class="fieldrow"><input id="oneKey" autocapitalize="none" autocorrect="off" required autocomplete="off" spellcheck="false"><button>Look up account</button></div></form><p id="oneResult" role="status"></p></section>
 <details id="how"><summary>How this check works</summary><p>We read both Solana token programs at finalized commitment. An account enters the total only if it holds zero tokens, its closure authority matches the scanned wallet, and its layout is recognized. Wrapped SOL, frozen accounts, and special layouts are listed separately when present.</p><p>The total is gross SOL held at the recorded slots. Closing an account requires the proper signature and a chosen destination. Fees, wallet support, and later account changes can affect the result. This page reads data only.</p><p>Wallet on Solana Explorer · <a id="ownerProof" target="_blank" rel="noreferrer"></a></p><p id="evidence"></p><p><a href="https://github.com/solana-program/token/blob/main/program/src/processor.rs">SPL Token rules</a> · <a href="https://github.com/solana-program/token-2022/blob/main/program/src/processor.rs">Token-2022 rules</a> · <a href="https://solana.com/docs/rpc/http/gettokenaccountsbyowner">Origin of the public example address</a></p></details>
-</div></main><script type="module" src="app.mjs?v=nine1"></script></body></html>
+</div></main><script type="module" src="app.mjs?v=week2"></script></body></html>

@@ -404,3 +404,30 @@ export function depositExample(rows) {
      !jito.lamports || jito.lamports!==usdc.lamports)return null;
   return [jito,usdc];
 }
+
+// A new nine-token read owns a new cache. Only the currency goes to the
+// price reader. Switching away and back can reuse an in-flight request.
+export function quickPrices(read, clock = () => Date.now()) {
+  const entries = new Map();
+  return function load(code) {
+    if (!["vnd", "usd", "eur"].includes(code)) throw Error("Unknown currency");
+    const prior = entries.get(code);
+    const time = clock();
+    if (prior && (prior.pending || (time >= prior.at && time - prior.at < 300000))) {
+      return prior.promise;
+    }
+    const entry = {pending: true};
+    entries.set(code, entry);
+    entry.promise = Promise.resolve().then(() => read(code)).then(market => {
+      entry.at = clock();
+      const snapshot = {market, capturedAt: new Date(entry.at).toISOString()};
+      const check = marketValue(snapshot, code, 1000000000n);
+      if (!check?.points.length) entries.delete(code);
+      return check ? snapshot : null;
+    }).catch(() => {
+      entries.delete(code);
+      return null;
+    }).finally(() => { entry.pending = false; });
+    return entry.promise;
+  };
+}
